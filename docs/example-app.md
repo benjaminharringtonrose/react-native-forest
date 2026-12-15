@@ -59,8 +59,8 @@ Run in Hermes against the real native bindings:
 |---|---|
 | XGBoost parity, 25 rows | max difference 1.7e-7 |
 | LightGBM parity, 25 rows | max difference 0 |
-| Batch of 20,000 rows | 1.3 µs/row |
-| Single row | 2.9 µs |
+| Batch of 20,000 rows | 1.1 µs/row |
+| Single row, including the JS call | about 5 µs |
 
 These timings come from an x86 server CPU. Expect larger numbers on a phone, and use the benchmark card to measure yours.
 
