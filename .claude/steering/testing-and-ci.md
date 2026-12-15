@@ -5,7 +5,7 @@
 - `npm run test:cpp` / `npm run bench`: `cmake` and a C++17 compiler only. No `npm install`
   needed. Runs in about 10s and builds into `build/test/`.
 - `npm run test:jsi`: `npm install` (for `node_modules/react-native/sdks/.hermesv1version`
-  and `tsc`), `ninja`, `git`. On first run it clones and builds Hermes into `.hermes/` (several
+  and `tsc`), `ninja`, `git`, and CMake ≥ 3.21 (Hermes requires it; the repo's own CMakeLists need only 3.13). On first run it clones and builds Hermes into `.hermes/` (several
   minutes, cached after that). Override with `HERMES_DIR` / `HERMES_TAG`; add sanitizers with
   `FOREST_SANITIZE=ON`. It runs `npm run build` itself, because it tests `lib/commonjs`.
 - Fixture regeneration: `pip install xgboost lightgbm numpy`.
@@ -40,7 +40,7 @@ times out after 60s.
 
 ## Fixtures
 
-`scripts/generate_fixtures.py` **deletes everything in `test/fixtures/`** and retrains 37 cases
+`scripts/generate_fixtures.py` **deletes everything in `test/fixtures/`** and retrains 51 cases
 (seeded, single-threaded). `legacy_variant()` rewrites 3.x JSON into the 1.x layout (scalar
 `base_score`, `dart` wrapper, bool `default_left`). CI's `fixtures` job retrains with the
 *latest* xgboost/lightgbm, so upstream format changes surface there even though committed

@@ -22,13 +22,13 @@ group: Internals
 
 ```sh
 pip install xgboost lightgbm numpy
-python scripts/generate_fixtures.py   # train ~37 small models and record reference outputs
+python scripts/generate_fixtures.py   # train ~50 small models and record reference outputs
 npm run test:cpp                      # C++ core against the reference outputs
 npm run test:jsi                      # JSI bindings and the TS wrapper inside Hermes
 ```
 
 - **`test:cpp`** checks predictions, raw margins and leaf indices for every fixture. It covers float32 and float64 input, both tree layouts, single rows and batches, threading and strided input, and the error paths. CI also runs it under AddressSanitizer and UndefinedBehaviorSanitizer.
-- **`test:jsi`** builds Hermes from source, at the release React Native uses, the first time it runs (this takes a few minutes), then caches it in `.hermes/`. It then covers:
+- **`test:jsi`** builds Hermes from source, at the release React Native uses, the first time it runs (this takes a few minutes), then caches it in `.hermes/`. It needs CMake 3.21 or newer and Ninja. It then covers:
   - every input form and both async APIs
   - disposal during a prediction, and the error messages
   - the compiled TypeScript wrapper

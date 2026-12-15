@@ -13,9 +13,9 @@ const model = loadModel(modelJson); // booster.save_model("model.json")
 const [pFraud] = model.predictOne({ amount: 129.5, hour: 23, country_risk: 0.7 });
 ```
 
-- **Exact parity** with `Booster.predict()`: same probabilities, margins and leaf indices as the Python packages, including missing values, categorical splits, DART and random forests. This is checked in CI against freshly trained models (see [Testing](#testing)).
-- **Fast**: faster than XGBoost's and LightGBM's own C++ predictors on a single thread (1.35× and 1.7×), and about 20× faster than calling them from Python one row at a time (see [Performance](#performance)). Typed-array input is read in place with no copy.
-- **Small and self-contained**: about 2,700 lines of C++17 with no dependencies. It includes its own JSON/UBJSON parser and doesn't link libxgboost or liblightgbm.
+- **Parity** with `Booster.predict()`: the same probabilities, margins and leaf indices as the Python packages, including missing values, categorical splits, DART and random forests. LightGBM results are identical to float64 rounding, and XGBoost results to float32 precision, which is what XGBoost computes in. This is checked in CI against freshly trained models (see [Testing](#testing)).
+- **Fast**: faster than XGBoost's and LightGBM's own C++ predictors on a single thread (about 1.2× and 1.6× on an Apple M4), and more than 10× faster than calling XGBoost from Python one row at a time (see [Performance](#performance)). Typed-array input is read in place with no copy.
+- **Small and self-contained**: about 2,800 lines of C++ with no dependencies. It includes its own JSON/UBJSON parser and doesn't link libxgboost or liblightgbm.
 - **Async when you need it**: `loadModelAsync` and `predictAsync` run on a background thread and keep the JS thread free.
 
 **Documentation: [benjaminharringtonrose.github.io/react-native-forest](https://benjaminharringtonrose.github.io/react-native-forest/)**. The source is in [`docs/`](docs).
@@ -24,7 +24,7 @@ See [`example/`](example) for a complete app: live credit scoring with XGBoost, 
 
 ## Requirements
 
-- React Native **0.87 or newer** with the New Architecture (the default). The library is a pure C++ TurboModule, and Android autolinking of pure C++ modules arrived in 0.87.
+- React Native **0.87 or newer** with the New Architecture (the default). The example app and CI use 0.89.
 - iOS and Android. Web is not supported.
 
 ## Installation
@@ -99,9 +99,9 @@ Categorical features: pass the integer category codes the model was trained on, 
 ```ts
 model.predict(X, {
   rawScore: true,        // margins (output_margin=True / raw_score=True)
-  iterationEnd: 100,     // use the first 100 boosting rounds (iteration_range / num_iteration)
-  iterationBegin: 0,
-  numThreads: 0,         // 0 = automatic (large batches only), 1 = calling thread, n = n threads
+  iterationBegin: 0,     // rounds [begin, end): iteration_range=(begin, end) in XGBoost,
+  iterationEnd: 100,     // start_iteration=begin, num_iteration=end - begin in LightGBM
+  numThreads: 0,         // 0 = automatic (large batches only), 1 = calling thread, n = up to n threads
 });
 
 model.predictLeaf(X);    // leaf index per tree (pred_leaf=True), e.g. for embeddings
@@ -113,7 +113,7 @@ model.predictLeaf(X);    // leaf index per tree (pred_leaf=True), e.g. for embed
 model.format;        // 'xgboost' | 'lightgbm'
 model.objective;     // 'binary:logistic', 'multiclass', ...
 model.numFeatures;
-model.numOutputs;    // classes for multiclass, else 1
+model.numOutputs;    // classes, or targets / quantiles for multi-output XGBoost models; else 1
 model.numTrees;
 model.numIterations;
 model.featureNames;  // as stored in the model
@@ -136,14 +136,14 @@ Not supported (loading fails with a clear error): `gblinear`, XGBoost multi-outp
 
 ## Performance
 
-Single-threaded, 500 trees, 30 features, 10,000 rows. Measured on an x86-64 Linux server (Xeon @ 2.3 GHz) against the Python packages' own predictors:
+Single-threaded, 500 trees, 30 features, 10,000 rows. Measured on an Apple M4 (macOS) against the Python packages' own predictors:
 
 | Model | react-native-forest | Reference library |
 | --- | --- | --- |
-| XGBoost, depth 6 | 3.6 µs/row (5.1 µs for a single row) | XGBoost 3.4 `inplace_predict`: 4.8 µs/row (~100 µs for a single row from Python) |
-| LightGBM, 63 leaves | 13.4 µs/row (21 µs for a single row) | LightGBM 4.7 `predict`: 22.9 µs/row |
+| XGBoost, depth 6 | 2.25 µs/row (3.8 µs for a single row) | XGBoost 3.4 `inplace_predict`: 2.75 µs/row (45 µs for a single row from Python) |
+| LightGBM, 63 leaves | 20.4 µs/row (10.7 µs for a single row) | LightGBM 4.7 `predict`: 32–36 µs/row (26 µs for a single row from Python) |
 
-Run `npm run bench -- path/to/model.json 10000` to measure your own model. These numbers are from a server CPU. Phones will be slower in absolute terms, but the relative costs carry over.
+Run `npm run bench -- path/to/model.json 10000` to measure your own model. Ratios depend on the CPU, and phones are slower in absolute terms.
 
 How it gets there:
 
@@ -171,7 +171,7 @@ JS (src/)  ──►  globalThis.__forest  (JSI host functions, cpp/ForestJsi.cp
 
 ```sh
 pip install xgboost lightgbm numpy
-python scripts/generate_fixtures.py   # train ~37 small models, record reference outputs
+python scripts/generate_fixtures.py   # train ~50 small models, record reference outputs
 npm run test:cpp                      # C++ core vs. reference: predictions, margins, leaves
 npm run test:jsi                      # JSI bindings, TS wrapper and the example app's logic inside a real Hermes runtime
 ```

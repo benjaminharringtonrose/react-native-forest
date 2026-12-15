@@ -542,6 +542,10 @@ void Model::applyTransform(const double* margin, bool raw, double* o) const {
         o[g] = x > 0 ? x + std::log1p(std::exp(-x)) : std::log1p(std::exp(x));
       }
       break;
+    case Transform::Sort:
+      std::copy(margin, margin + groups, o);
+      std::sort(o, o + groups);
+      break;
   }
 }
 

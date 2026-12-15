@@ -42,7 +42,7 @@ function forest(): NativeForest {
  * - LightGBM: `booster.save_model("model.txt")` (text)
  *
  * Parsing a large model blocks the JS thread; prefer `loadModelAsync` for
- * models over a few MB.
+ * models larger than a few hundred kilobytes.
  */
 export function loadModel(source: ModelSource, format?: FormatHint): ForestModel {
   return new ForestModel(forest().loadModel(source, format));

@@ -69,7 +69,7 @@ A loaded model. You get one from a loader, not from the constructor.
 | `format` | `'xgboost' \| 'lightgbm'` | Library the model was trained with. |
 | `objective` | `string` | Objective as stored in the model, e.g. `binary:logistic`, `multiclass`. |
 | `numFeatures` | `number` | Values each row must have. |
-| `numOutputs` | `number` | Number of classes for multiclass models, otherwise 1. |
+| `numOutputs` | `number` | Outputs per row: the number of classes for multiclass models, of targets or quantiles for multi-output XGBoost models, otherwise 1. |
 | `numTrees` | `number` | Total trees. |
 | `numIterations` | `number` | Boosting rounds (`numTrees` divided by trees per round). |
 | `featureNames` | `readonly string[]` | Names stored in the model. May be empty. |
@@ -82,7 +82,7 @@ A loaded model. You get one from a loader, not from the constructor.
 predict(input: PredictInput, options?: PredictOptions): Float64Array
 ```
 
-Predicts a batch. Returns `rows × width` values, row-major, where `width` is `numOutputs`, or 1 for `multi:softmax`. See [Outputs](#predicting--outputs).
+Predicts a batch. Returns `rows × width` values, row-major, where `width` is `numOutputs`, or 1 for `multi:softmax` without `rawScore`. See [Outputs](#predicting--outputs).
 
 ### predictAsync
 
@@ -130,7 +130,7 @@ The background-thread version of `predictLeaf`.
 toRow(record: FeatureRecord): Float64Array
 ```
 
-Builds one row from a record keyed by feature name. Absent keys, `null` and `undefined` become `NaN` (missing). Throws on names that aren't in `featureNames`, and on models that have no feature names.
+Builds one row from a record keyed by feature name. Absent keys, `null` and `undefined` become `NaN` (missing). Throws on names that aren't in `featureNames`, and on models that have no feature names. Values are written into a `Float64Array`, so plain-JavaScript callers get no error for other types: `true` becomes 1, `'12'` becomes 12, and a non-numeric string becomes `NaN` and is treated as missing.
 
 ### toMatrix
 

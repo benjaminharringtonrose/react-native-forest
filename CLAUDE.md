@@ -28,7 +28,7 @@ exactly: predictions, raw margins and leaf indices.
 
 ```sh
 npm run test:cpp     # C++ core vs fixtures (needs only cmake + a C++ compiler; ~10s)
-npm run test:jsi     # needs npm install + ninja; builds Hermes into .hermes/ on first run (slow)
+npm run test:jsi     # needs npm install, ninja, CMake >= 3.21; builds Hermes into .hermes/ on first run (slow)
 npm test             # both
 npm run typecheck    # tsc --noEmit
 npm run build        # lib/module, lib/commonjs, lib/typescript

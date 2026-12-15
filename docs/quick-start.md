@@ -78,7 +78,7 @@ A single-row prediction takes microseconds, so calling it on every render or key
 
 ## 5. Check the numbers
 
-Score a handful of rows in Python and in the app, and compare them. They should agree to about 1e-7 for XGBoost, which is the float32 rounding inside XGBoost itself, and exactly for LightGBM. The [example app](#example-app) has a parity screen that does this for you.
+Score a handful of rows in Python and in the app, and compare them. They should agree to float32 precision for XGBoost, usually a relative difference around 1e-7, which is the float32 rounding inside XGBoost itself. For LightGBM they should be identical, apart from the occasional last-bit difference. The [example app](#example-app) has a parity screen that does this for you.
 
 ## Next
 
