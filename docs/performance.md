@@ -22,7 +22,7 @@ Measured on an Apple M4 (macOS). The ratios depend on the CPU, and phones are sl
 npm run bench -- path/to/model.json 10000
 ```
 
-The [example app](#example-app) has an on-device benchmark too.
+The [example app](#example-app) has an on-device benchmark too. For a comparison with ONNX Runtime on the same models, see [Compared with ONNX Runtime](#compared-with-onnx).
 
 ### One row at a time
 

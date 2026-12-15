@@ -24,6 +24,8 @@ const [pFraud] = model.predictOne({ amount: 129.5, hour: 23, country_risk: 0.7 }
 - **Offline and private.** Scores are computed on the device, so they work without a network and the features never leave the phone.
 - **Async when you need it.** `loadModelAsync` and `predictAsync` do their work on a background thread and keep the JS thread free.
 
+Considering ONNX Runtime instead? [Compared with ONNX Runtime](#compared-with-onnx) measures both on accuracy, speed and size.
+
 ## What you can run
 
 | | XGBoost | LightGBM |
