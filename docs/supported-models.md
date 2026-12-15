@@ -21,7 +21,8 @@ group: Reference
 
 | Objective | Output |
 |---|---|
-| `reg:squarederror`, `reg:squaredlogerror`, `reg:pseudohubererror`, `reg:absoluteerror`, `reg:quantileerror` | identity |
+| `reg:squarederror`, `reg:squaredlogerror`, `reg:pseudohubererror`, `reg:absoluteerror` | identity |
+| `reg:quantileerror` | one value per `quantile_alpha`, sorted ascending as XGBoost does so quantiles never cross |
 | `reg:logistic`, `binary:logistic` | sigmoid probability |
 | `binary:logitraw` | margin |
 | `binary:hinge` | 0 or 1 |
@@ -32,7 +33,7 @@ group: Reference
 | `survival:aft` | survival time, `exp(margin)` |
 | `rank:pairwise`, `rank:ndcg`, `rank:map` | score |
 
-`base_score` is applied exactly as XGBoost does, including the per-output `base_score` vector that 3.x stores.
+`base_score` is applied exactly as XGBoost does, including the per-output `base_score` vector that 3.x stores. Multi-target regression with the default `multi_strategy="one_output_per_tree"` is supported, and returns one value per target.
 
 ## LightGBM objectives
 
@@ -66,7 +67,9 @@ Not implemented yet: SHAP contributions (`pred_contribs` / `pred_interactions`).
 
 | | Agreement with Python |
 |---|---|
-| XGBoost | to about `1e-7`. XGBoost works in float32 internally, and the last digit can differ. |
-| LightGBM | exact. Both accumulate in float64. |
+| XGBoost | to float32 precision, because XGBoost works in float32 internally. That is usually a relative difference around `1e-7`. The absolute difference grows with the value (a `survival:cox` hazard ratio in the thousands can differ by about `1e-3`), and values near zero can differ by about `1e-6`. |
+| LightGBM | identical to float64 rounding. Both accumulate in float64. In the test fixtures, every output is bit-identical except `cross_entropy_lambda`, which can differ in the last bit. |
+
+The C++ tests allow a relative difference of `2e-5` plus `2e-6` absolute for XGBoost, and `1e-9` plus `1e-12` for LightGBM.
 
 The [example app](#example-app) shows the agreement on its parity screen: a maximum difference of `1.7e-7` for XGBoost and `0` for LightGBM.

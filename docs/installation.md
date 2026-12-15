@@ -14,7 +14,7 @@ group: Getting started
 | Android | the `minSdkVersion` of your React Native version |
 | Platforms | iOS and Android. Web is not supported. |
 
-The library is a pure C++ TurboModule. React Native added Android autolinking for pure C++ modules in 0.87, which is why that is the minimum version.
+The library is a pure C++ TurboModule. The example app and CI use React Native 0.89. Swift Package Manager support needs 0.87 or newer.
 
 ## Add the package
 
@@ -24,9 +24,10 @@ npm install react-native-forest
 
 ### iOS
 
-```sh
-cd ios && pod install
-```
+There is no separate install step. The package ships a `Package.swift` and a podspec, so it links whichever way your app gets React Native:
+
+- **Swift Package Manager** (React Native 0.87+, an app set up with `npx react-native spm`): React Native autolinks the package from its `Package.swift`. `npx react-native run-ios` syncs the Swift packages before it builds. If you build from Xcode instead, run `npx react-native spm sync` once after installing.
+- **CocoaPods**: `npx react-native run-ios` runs `pod install` for you when your native dependencies change. You don't need to run it yourself.
 
 ### Android
 
@@ -36,7 +37,7 @@ Rebuild the app after installing (`npx react-native run-ios` / `run-android`). A
 
 ## Expo
 
-The package contains native code, so it does not run in Expo Go. Use a [development build](https://docs.expo.dev/develop/development-builds/introduction/). No config plugin is needed, because autolinking handles both platforms.
+The package contains native code, so it does not run in Expo Go. Use a [development build](https://docs.expo.dev/develop/development-builds/introduction/). No config plugin should be needed: Expo's autolinking recognises pure C++ modules on Android, and uses the podspec on iOS. This hasn't been tested in an Expo app yet.
 
 ## Check that it works
 
@@ -46,7 +47,7 @@ import { nativeVersion } from 'react-native-forest';
 console.log(nativeVersion()); // "0.1.0"
 ```
 
-`nativeVersion()` installs the JSI bindings on first use. If the native module is missing, it throws `[react-native-forest] failed to install the JSI bindings`. See [Troubleshooting](#troubleshooting) if that happens.
+`nativeVersion()` installs the JSI bindings on first use. If the native module isn't in the app binary, it throws React Native's `TurboModuleRegistry.getEnforcing(...): 'Forest' could not be found`. See [Troubleshooting](#troubleshooting) if that happens.
 
 ## How the module is loaded
 

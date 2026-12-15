@@ -155,6 +155,7 @@ Transform xgboostTransform(const std::string& objective) {
   if (objective == "binary:hinge") return Transform::Hinge;
   if (objective == "multi:softprob") return Transform::Softmax;
   if (objective == "multi:softmax") return Transform::ArgMax;
+  if (objective == "reg:quantileerror") return Transform::Sort;
   if (objective == "count:poisson" || objective == "reg:gamma" || objective == "reg:tweedie" ||
       objective == "survival:cox" || objective == "survival:aft") {
     return Transform::Exp;

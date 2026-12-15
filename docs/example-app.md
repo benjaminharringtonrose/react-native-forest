@@ -22,9 +22,10 @@ npm install
 cd example
 npm install
 
-npm run pods       # iOS only
 npm run ios        # or: npm run android
 ```
+
+The iOS project uses Swift Package Manager, so there is no CocoaPods step. On macOS, `npm install` sets up the Swift packages (it runs `npx react-native spm`), and `npm run ios` keeps them in sync. To build from Xcode, open `ios/ForestExample.xcodeproj`.
 
 The app uses the library straight from the repository. JS comes from `../src`, and native code from `../cpp` and `../ios`. Edits to the TypeScript hot-reload, and edits to the C++ need a native rebuild.
 
@@ -59,10 +60,10 @@ Run in Hermes against the real native bindings:
 |---|---|
 | XGBoost parity, 25 rows | max difference 1.7e-7 |
 | LightGBM parity, 25 rows | max difference 0 |
-| Batch of 20,000 rows | 1.1 µs/row |
-| Single row, including the JS call | about 5 µs |
+| Batch of 20,000 rows | 0.9 µs/row |
+| Single row (`predict` on a one-row `Float64Array`), including the JS call | about 2 µs |
 
-These timings come from an x86 server CPU. Expect larger numbers on a phone, and use the benchmark card to measure yours.
+These timings come from `npm run test:jsi` on an Apple M4. Expect larger numbers on a phone, and use the benchmark card to measure yours.
 
 ## Regenerating the models
 

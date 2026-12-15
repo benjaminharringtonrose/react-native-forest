@@ -16,7 +16,7 @@ group: Guides
 
 Typed arrays are the fastest input for batches: C++ reads their memory directly. A `Float32Array` uses half the memory of a `Float64Array` and gives the same results for XGBoost, which compares features in float32 anyway.
 
-Every row must have exactly `numFeatures` values. Otherwise the call throws, for example `row 3 has 6 values but the model expects 7 features`.
+Every row must have exactly `numFeatures` values. Otherwise the call throws, for example `row 3 has 6 values but the model expects 7`.
 
 ## One row
 
@@ -62,6 +62,7 @@ The result is flat and row-major. The value for row `r` and output `k` is at `ou
 | `binary:logitraw` | 1 | the margin |
 | multiclass (`multi:softprob`, `multiclass`, `multiclassova`) | `numOutputs` | one probability per class |
 | `multi:softmax` | 1 | the predicted class index |
+| XGBoost multi-target regression, `reg:quantileerror` with several `quantile_alpha` values | `numOutputs` | one value per target, or per quantile in ascending order |
 | ranking (`rank:*`, `lambdarank`, `rank_xendcg`) | 1 | the score (higher ranks first) |
 | `survival:cox` | 1 | the hazard ratio |
 | `survival:aft` | 1 | the predicted survival time |
@@ -77,14 +78,14 @@ model.predict(X, {
   rawScore: true,      // margins before the link function
   iterationBegin: 0,   // first boosting round to use
   iterationEnd: 100,   // one past the last round to use
-  numThreads: 0,       // 0 = automatic, 1 = calling thread only, n = n threads
+  numThreads: 0,       // 0 = automatic, 1 = calling thread only, n = up to n threads
 });
 ```
 
 | Option | Python equivalent |
 |---|---|
 | `rawScore: true` | XGBoost `output_margin=True`, LightGBM `raw_score=True` |
-| `iterationBegin`, `iterationEnd` | XGBoost `iteration_range=(begin, end)`, LightGBM `start_iteration` / `num_iteration` |
+| `iterationBegin`, `iterationEnd` | XGBoost `iteration_range=(begin, end)`, LightGBM `start_iteration=begin, num_iteration=end - begin` |
 | `numThreads` | XGBoost `nthread`, LightGBM `num_threads` |
 
 Iterations count boosting rounds, not trees. A multiclass model with 3 classes has 3 trees per round (`numTrees / numIterations`).
@@ -103,7 +104,7 @@ For each row, this returns the leaf reached in every tree, the same as `pred_lea
 model.format;            // 'xgboost' | 'lightgbm'
 model.objective;         // 'binary:logistic', 'multiclass', ...
 model.numFeatures;       // values per row
-model.numOutputs;        // classes for multiclass, else 1
+model.numOutputs;        // classes, or targets / quantiles for multi-output XGBoost models; else 1
 model.numTrees;
 model.numIterations;     // boosting rounds
 model.featureNames;      // readonly string[], possibly empty

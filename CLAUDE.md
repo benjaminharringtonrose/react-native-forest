@@ -28,7 +28,7 @@ exactly: predictions, raw margins and leaf indices.
 
 ```sh
 npm run test:cpp     # C++ core vs fixtures (needs only cmake + a C++ compiler; ~10s)
-npm run test:jsi     # needs npm install + ninja; builds Hermes into .hermes/ on first run (slow)
+npm run test:jsi     # needs npm install, ninja, CMake >= 3.21; builds Hermes into .hermes/ on first run (slow)
 npm test             # both
 npm run typecheck    # tsc --noEmit
 npm run build        # lib/module, lib/commonjs, lib/typescript
@@ -45,7 +45,7 @@ cmake -S test/cpp -B build/asan -DCMAKE_BUILD_TYPE=Debug -DFOREST_SANITIZE=ON &&
 - **Parity is the product.** Any change to loading or traversal must keep `npm run test:cpp` green. Tolerances are tight (XGBoost rtol 2e-5, LightGBM 1e-9), and threaded, row-by-row, strided, pointer-layout and dense-layout results must be **bit-identical** to the batch result.
 - **Two traversal layouts.** Every traversal change goes in both the dense (heap) layout and the pointer layout in `cpp/ForestModel.cpp`, and in both `DenseNode` (f64) and `DenseNodeF32` (XGBoost) variants.
 - **Keep the core C++17.** `test/cpp` builds `JsonValue/ForestModel/ModelLoader` as C++17; the app builds use C++20. Only `ForestJsi.cpp` and `NativeForestModule.cpp` may use C++20.
-- **New `.cpp` files** must be added to `cpp/CMakeLists.txt` (Android), `test/cpp/CMakeLists.txt` (both targets) and `test/jsi/CMakeLists.txt`. The podspec picks them up by glob.
+- **New `.cpp` files** must be added to `cpp/CMakeLists.txt` (Android), `test/cpp/CMakeLists.txt` (both targets) and `test/jsi/CMakeLists.txt`. The podspec and `Package.swift` pick them up by directory. iOS compiler settings are duplicated in both, so change them together.
 - **Native API changes touch five places:** `cpp/ForestJsi.cpp` (including `getPropertyNames`), `src/types.ts` (`NativeForestModel` / `NativeForest`), `src/ForestModel.ts` or `src/index.ts`, `test/jsi/jsi_test.js`, and `docs/api-reference.md`.
 - **Version is duplicated:** `package.json` `version` and `kVersion` in `cpp/ForestJsi.cpp`. Bump both.
 - **Don't hand-edit generated files:** `test/fixtures/*` (regenerated wholesale by the script) and `example/src/models/*.ts` (from `example/scripts/train_models.py`).

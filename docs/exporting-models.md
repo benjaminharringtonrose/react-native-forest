@@ -34,7 +34,7 @@ clf.get_booster().save_model("model.json")
 
 Models saved by XGBoost 1.x, 2.x and 3.x all load. That includes the older layouts with a scalar `base_score` and the 3.x layouts with a vector `base_score` and DART `weight_drop` stored with the trees.
 
-> **Do not use** `booster.dump_model()`, `save_raw()` or pickle. They are different formats, and only `save_model` output is supported.
+> **Do not use** `booster.dump_model()` or pickle. They are different formats, and only `save_model` output is supported. Avoid `save_raw()` too: XGBoost 3.4 returns the same UBJSON as `save_model`, which loads, but XGBoost 1.7 and 2.0 default to a legacy binary format that doesn't.
 
 ### Early stopping
 

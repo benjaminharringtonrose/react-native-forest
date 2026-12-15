@@ -40,7 +40,8 @@ export interface PredictOptions {
   iterationBegin?: number;
   /**
    * One past the last boosting iteration to use, like XGBoost's
-   * `iteration_range` end or LightGBM's `num_iteration`. Default: all.
+   * `iteration_range` end. In LightGBM terms, `num_iteration` is
+   * `iterationEnd - iterationBegin`. Default: all.
    */
   iterationEnd?: number;
   /**

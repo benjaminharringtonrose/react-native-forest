@@ -36,8 +36,16 @@ and calls `invokeAsync`. That dispatcher is how background work gets back onto t
 - **Android**: no Gradle project in this repo. `react-native.config.js` sets `sourceDir: 'cpp'`,
   `cxxModuleCMakeListsPath`, `cxxModuleHeaderName: 'NativeForestModule'`. The app's
   `libappmodules.so` compiles `cpp/CMakeLists.txt` (links `jsi`, `reactnative` prefab targets).
-  This requires RN ≥ 0.87.
-- **iOS**: `react-native-forest.podspec` globs `ios/**` + `cpp/**` (C++20, -O3).
+  Pure C++ autolinking (`isPureCxxDependency`) exists since RN 0.76; the package's floor is
+  RN 0.87 via `peerDependencies`, and only 0.89 is tested.
+- **iOS**: two build descriptions that must stay in sync (C++20, -O3, `cpp/` header path):
+  - `Package.swift` for SwiftPM apps (RN ≥ 0.87). RN treats it as *self-managed* and aliases
+    the repo at `<app>/ios/build/generated/autolinking/libs/ReactNativeForest`. The
+    `../../../../xcframeworks` and `../../../ios` dependency paths are relative to that alias.
+    Package, product and target names must equal `swiftpmConfig.name` in package.json. The
+    target path is the package root, so every top-level entry except `cpp/` and `ios/` is
+    excluded dynamically; otherwise SwiftPM picks up `example/` files as resources.
+  - `react-native-forest.podspec` for CocoaPods apps globs `ios/**` + `cpp/**`.
   `package.json` `codegenConfig.ios.modulesProvider` maps `Forest` → `ForestModuleProvider`
   (`ios/ForestModuleProvider.mm`), which constructs the C++ module.
 - `NativeForestModule.h` includes only `ReactCommon/TurboModule.h` + `CallInvoker.h` when

@@ -24,6 +24,7 @@ enum class Transform : uint8_t {
   Hinge,         // x > 0 ? 1 : 0 (XGBoost binary:hinge)
   SignedSquare,  // sign(x) * x^2 (LightGBM reg_sqrt)
   Log1pExp,      // log(1 + exp(x)) (LightGBM cross_entropy_lambda)
+  Sort,          // ascending across outputs (XGBoost reg:quantileerror: quantiles never cross)
 };
 
 namespace node_flags {

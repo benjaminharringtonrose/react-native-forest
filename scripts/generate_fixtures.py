@@ -199,6 +199,20 @@ def main():
                                         "cat_smooth": 1.0}, cat_cols=(1, 3), missing=0.1)
     lgb_case("lgb_iteration_limit", "multi", {"objective": "multiclass", "num_class": 3}, limit=5)
 
+    # Added later, so the cases above keep their random data.
+    xgb_case("xgb_quantile", "reg", {"objective": "reg:quantileerror", "quantile_alpha": [0.2, 0.5, 0.8]})
+    xgb_case("xgb_pseudohuber", "reg", {"objective": "reg:pseudohubererror"})
+    xgb_case("xgb_squaredlogerror", "pos", {"objective": "reg:squaredlogerror"})
+    xgb_case("xgb_hinge", "bin", {"objective": "binary:hinge"})
+    xgb_case("xgb_cox", "pos", {"objective": "survival:cox"})
+    xgb_case("xgb_rank_ndcg", "rank", {"objective": "rank:ndcg"}, groups=True)
+    xgb_case("xgb_dropout", "bin", {"objective": "binary:logistic", "rate_drop": 0.3, "skip_drop": 0.0},
+             rounds=10)
+    for objective in ["regression_l1", "huber", "fair", "quantile", "mape"]:
+        lgb_case(f"lgb_{objective}", "pos", {"objective": objective})
+    lgb_case("lgb_xendcg", "rank", {"objective": "rank_xendcg"}, groups=True)
+    lgb_case("lgb_goss", "bin", {"objective": "binary", "data_sample_strategy": "goss"})
+
 
 if __name__ == "__main__":
     main()

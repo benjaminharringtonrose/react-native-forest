@@ -7,13 +7,14 @@ group: Reference
 
 ## Installation
 
-### `failed to install the JSI bindings`
+### `'Forest' could not be found` or `failed to install the JSI bindings`
 
-The native module isn't in the binary you're running.
+The native module isn't in the binary you're running. React Native throws `TurboModuleRegistry.getEnforcing(...): 'Forest' could not be found` when the module isn't registered at all. `[react-native-forest] failed to install the JSI bindings` means the module was found but couldn't install its bindings.
 
 - Rebuild the app after installing. A JS reload is not enough.
 - Check that you're on React Native 0.87 or newer, with the New Architecture enabled.
-- iOS: run `pod install` again and make sure `react-native-forest` shows up in the output.
+- iOS with Swift Package Manager: run `npx react-native spm sync` and check that its output lists `Self-managed: ReactNativeForest`.
+- iOS with CocoaPods: run `npx react-native run-ios --force-pods` and check that `react-native-forest` shows up in the pod install output.
 - Android: run `npx react-native config` and check that `react-native-forest` shows `"isPureCxxDependency": true`.
 - Expo Go can't load native modules. Use a development build.
 
@@ -33,11 +34,11 @@ The native module isn't in the binary you're running.
 
 | Message | Cause and fix |
 |---|---|
-| `row N has X values but the model expects Y features` | The row length doesn't match `numFeatures`. Check your feature list against `model.featureNames`. |
+| `row N has X values but the model expects Y` | The row length doesn't match `numFeatures`. Check your feature list against `model.featureNames`. |
 | `typed array length X is not a multiple of the model's Y features` | A matrix must have `rows × numFeatures` values. |
 | `unknown feature 'name'` | A record key isn't in `featureNames`. This is usually a typo or a renamed column. |
 | `this model has no feature names; pass an array instead` | Records need feature names. Train from a DataFrame, or pass arrays in column order. |
-| `feature values must be numbers, null or undefined` | Strings and booleans aren't converted for you. Encode them first. |
+| `feature values must be numbers, null or undefined` | A row array contains a string or an object. Encode it as a number first. Booleans in arrays are accepted as 1 and 0. |
 | `model has been disposed` | The model was used after `dispose()`. |
 | `option 'rawScore' must be a boolean`, `option '…' must be a number` | Fix the options object. |
 

@@ -11,14 +11,14 @@ React Native runs your JavaScript on one thread. A synchronous call that takes 5
 
 Single-row predictions take a few microseconds, so call them synchronously wherever you like. Batches and large models are where it adds up:
 
-| Work | Typical cost (server CPU, 500 trees) | Recommendation |
+| Work | Typical cost (Apple M4, one thread, 500 trees) | Recommendation |
 |---|---|---|
-| one row | 5–20 µs | `predictOne`, synchronously |
-| 1,000 rows | 5–15 ms | either |
-| 100,000 rows | 0.5–1.5 s | `predictAsync` |
+| one row | 4–11 µs | `predictOne`, synchronously |
+| 1,000 rows | 2–20 ms | either |
+| 100,000 rows | 0.2–2 s | `predictAsync` |
 | loading a multi-MB model | milliseconds or more, growing with size | `loadModelAsync` / `loadModelFromFileAsync` |
 
-Phones are slower than the server these numbers come from. Measure on your target devices, for example with the [example app's benchmark](#example-app).
+The low end is an XGBoost model of depth 6, and the high end a LightGBM model with 63 leaves. Phones are slower than the desktop CPU these numbers come from. Measure on your target devices, for example with the [example app's benchmark](#example-app).
 
 ## Async APIs
 
@@ -40,7 +40,7 @@ You can run several async calls at the same time, on the same model or on differ
 |---|---|
 | `0` (default) | Automatic. Small batches run on the calling thread. Large batches are split across up to 8 threads, based on the core count and the amount of work. |
 | `1` | Always on the calling thread. |
-| `n` | `n` threads (capped at the number of rows). |
+| `n` | Up to `n` threads. Each thread gets whole 64-row blocks, so small batches use fewer threads. |
 
 Results are bit-for-bit identical whatever the thread count, because rows are split on fixed block boundaries.
 
