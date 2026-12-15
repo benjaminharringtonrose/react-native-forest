@@ -57,7 +57,7 @@ fixtures pass.
 | `example-ios` | macOS: `react-native spm sync` (asserts `Self-managed: ReactNativeForest`), then `xcodebuild` for the simulator without signing |
 | `fixtures` | regenerate fixtures with current Python packages, then `test:cpp` |
 | `docs` | builds the site on PRs touching docs; deploys to GitHub Pages on `main` |
-| `release` | on `v*` tags: tag must equal `package.json` version and `kVersion`, then typecheck, `test:cpp`, `npm publish --provenance` (secret `NPM_TOKEN`; `-` tags go to dist-tag `next`), GitHub release |
+| `release` | on `v*` tags: tag must equal `package.json` version and `kVersion`, then typecheck, `test:cpp`, `npm publish --provenance` (secret `NPM_ACCESS_TOKEN`; `-` tags go to dist-tag `next`), GitHub release |
 
 Before finishing a C++ change, run at least `npm run test:cpp` plus the sanitizer build.
 For JSI or TS changes, also run `npm run typecheck` and `npm run test:jsi`.

@@ -60,7 +60,7 @@ npm run test:jsi                      # JSI bindings and the TS wrapper inside H
    git tag v0.2.0 && git push origin v0.2.0
    ```
 
-The `release` workflow fails if the tag doesn't match both versions. It publishes with npm provenance, using the `NPM_TOKEN` repository secret. A tag with a hyphen, such as `v0.2.0-rc.1`, is published under the `next` dist-tag and marked as a pre-release.
+The `release` workflow fails if the tag doesn't match both versions. It publishes with npm provenance, using the `NPM_ACCESS_TOKEN` repository secret. A tag with a hyphen, such as `v0.2.0-rc.1`, is published under the `next` dist-tag and marked as a pre-release.
 
 ## The docs
 
