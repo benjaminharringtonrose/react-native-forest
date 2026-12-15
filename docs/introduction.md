@@ -7,7 +7,7 @@ group: Getting started
 
 react-native-forest runs **XGBoost** and **LightGBM** models inside a React Native app. It loads the model files your data scientists already export, and evaluates them in C++ through JSI. There is no bridge, no server round trip and no conversion step.
 
-A lot of production machine learning is tabular: fraud and risk scores, churn and propensity models, ranking, pricing and triage. Those models are almost always gradient-boosted trees. Until now React Native had no good way to run them on the device, so teams either called a server for every score or ported the model to JavaScript by hand.
+A lot of production machine learning is tabular: fraud and risk scores, churn and propensity models, ranking, pricing and triage. Those models are almost always gradient-boosted trees. To score them in a React Native app, teams usually call a server for every score, port the model to JavaScript by hand, or convert it to ONNX and run it with [ONNX Runtime](#compared-with-onnx).
 
 ```ts
 import { loadModel } from 'react-native-forest';
@@ -24,7 +24,7 @@ const [pFraud] = model.predictOne({ amount: 129.5, hour: 23, country_risk: 0.7 }
 - **Offline and private.** Scores are computed on the device, so they work without a network and the features never leave the phone.
 - **Async when you need it.** `loadModelAsync` and `predictAsync` do their work on a background thread and keep the JS thread free.
 
-Considering ONNX Runtime instead? [Compared with ONNX Runtime](#compared-with-onnx) measures both on accuracy, speed and size.
+ONNX Runtime is the main alternative. [Compared with ONNX Runtime](#compared-with-onnx) measures both on accuracy, speed and size, and lists where each one is the better fit.
 
 ## What you can run
 
