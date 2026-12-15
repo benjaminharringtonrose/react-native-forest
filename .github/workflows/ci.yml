@@ -85,6 +85,35 @@ jobs:
           node node_modules/react-native/scripts/generate-codegen-artifacts.js -p . -t ios -o build/codegen
           grep -q '@"Forest": @"ForestModuleProvider"' build/codegen/build/generated/ios/ReactCodegen/RCTModuleProviders.mm
 
+  example-android:
+    name: Example app (Android native build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            example/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npm ci
+        working-directory: example
+      - name: Build debug APK (compiles the C++ module with the NDK)
+        working-directory: example/android
+        run: ./gradlew -PreactNativeArchitectures=arm64-v8a :app:assembleDebug
+      - name: APK contains the module
+        working-directory: example/android
+        run: |
+          unzip -o -q app/build/outputs/apk/debug/app-debug.apk 'lib/arm64-v8a/libappmodules.so' -d build/apk
+          strings build/apk/lib/arm64-v8a/libappmodules.so | grep -q __forest
+
   fixtures:
     name: Fixtures match current XGBoost / LightGBM
     runs-on: ubuntu-latest

@@ -6,12 +6,14 @@
 // (cxxModuleHeaderName), on iOS through codegenConfig.ios.modulesProvider.
 #pragma once
 
-#if __has_include(<React/NativeModuleCore.h>)
-// React Native >= 0.89 umbrella header.
-#include <React/NativeModuleCore.h>
-#else
+// Include only the C++ TurboModule headers. On Android the umbrella
+// <React/NativeModuleCore.h> also pulls in JavaTurboModule/fbjni, which a pure
+// C++ module neither needs nor links against.
+#if __has_include(<ReactCommon/TurboModule.h>)
 #include <ReactCommon/CallInvoker.h>
 #include <ReactCommon/TurboModule.h>
+#else
+#include <React/NativeModuleCore.h>
 #endif
 
 #include <memory>
