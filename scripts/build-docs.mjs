@@ -183,7 +183,7 @@ const hero = `
   </figure>
 </section>
 <div class="facts">
-  <div><b>5.1 µs</b><span>per row, XGBoost with 500 trees, single thread</span></div>
+  <div><b>1.35×</b><span>faster than XGBoost's own C++ predictor: 3.6 µs per row with 500 trees, single thread</span></div>
   <div><b>1.7e-7</b><span>largest difference from Python's <code>predict()</code> in the example app</span></div>
   <div><b>0</b><span>runtime dependencies: its own parser, no libxgboost or liblightgbm</span></div>
 </div>`;

@@ -31,12 +31,20 @@ int main(int argc, char** argv) {
     auto t1 = std::chrono::steady_clock::now();
     best = std::min(best, std::chrono::duration<double>(t1 - t0).count());
   }
+  std::vector<float> xf(x.begin(), x.end());
+  double bestF32 = 1e30;
+  for (int rep = 0; rep < 5; ++rep) {
+    auto t0 = std::chrono::steady_clock::now();
+    m->predict(xf.data(), rows, nf, o, out.data());
+    auto t1 = std::chrono::steady_clock::now();
+    bestF32 = std::min(bestF32, std::chrono::duration<double>(t1 - t0).count());
+  }
   std::vector<double> one(static_cast<size_t>(m->numGroups));
   auto t0 = std::chrono::steady_clock::now();
   const int singles = 20000;
   for (int i = 0; i < singles; ++i) m->predict(x.data() + (i % rows) * nf, 1, nf, o, one.data());
   auto t1 = std::chrono::steady_clock::now();
-  std::printf("%s: %zu trees, batch %zu rows: %.1f ms (%.2f us/row); single-row: %.2f us\n",
-              forest::formatName(m->format), m->numTrees(), rows, best * 1e3, best * 1e6 / rows,
+  std::printf("%s: %zu trees, batch %zu rows: %.1f ms (%.2f us/row; float32 input %.2f us/row); single-row: %.2f us\n",
+              forest::formatName(m->format), m->numTrees(), rows, best * 1e3, best * 1e6 / rows, bestF32 * 1e6 / rows,
               std::chrono::duration<double, std::micro>(t1 - t0).count() / singles);
 }

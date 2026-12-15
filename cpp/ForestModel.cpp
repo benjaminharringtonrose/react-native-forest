@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <type_traits>
 
 #if defined(__GNUC__) || defined(__clang__)
 #define FOREST_UNLIKELY(x) __builtin_expect(!!(x), 0)
@@ -112,24 +113,40 @@ FOREST_NOINLINE int32_t denseSlowDirection(const Node* nodes, int32_t ref, doubl
   return slowStep<kLessOrEqual>(n, x, catBits) == n.left ? 0 : 1;
 }
 
+constexpr uint8_t kSlowFlags = node_flags::kCategorical | node_flags::kMissingZero;
+
+// Direction (0 = left, 1 = right) at dense node `n` for one row. `ref` points
+// at the original node index and is only read on the slow path.
+template <bool kLessOrEqual, bool kFloat32, typename T>
+inline int32_t denseDirection(const DenseNode& n, const int32_t* ref, const T* row, const Node* nodes,
+                              const uint32_t* catBits) {
+  const double x = featureValue(row, n.feature, kFloat32);
+  if (FOREST_UNLIKELY((n.flags & kSlowFlags) != 0 || std::isnan(x)))
+    return denseSlowDirection<kLessOrEqual>(nodes, *ref, x, catBits);
+  return kLessOrEqual ? !(x <= n.value) : !(x < n.value);
+}
+
+// Compact node: compares in float32, exactly as XGBoost does (thresholds are
+// float32 in the model file, so nothing is lost).
+template <bool kLessOrEqual, bool kFloat32, typename T>
+inline int32_t denseDirection(const DenseNodeF32& n, const int32_t* ref, const T* row, const Node* nodes,
+                              const uint32_t* catBits) {
+  const float x = static_cast<float>(row[n.feature & INT32_MAX]);
+  if (FOREST_UNLIKELY(n.feature < 0 || std::isnan(x)))
+    return denseSlowDirection<kLessOrEqual>(nodes, *ref, static_cast<double>(x), catBits);
+  return kLessOrEqual ? !(x <= n.value) : !(x < n.value);
+}
+
 // Walks up to kLanes rows through a dense tree in lockstep. Paths are
 // independent, so the CPU overlaps them. Returns leaf slots in `slot`.
-template <bool kLessOrEqual, bool kFloat32, typename T>
-inline void walkDense(const DenseNode* tree, const int32_t* refs, const Node* nodes, int32_t depth, const T* rows,
+template <bool kLessOrEqual, bool kFloat32, typename T, typename DenseT>
+inline void walkDense(const DenseT* tree, const int32_t* refs, const Node* nodes, int32_t depth, const T* rows,
                       size_t stride, size_t lanes, const uint32_t* catBits, int32_t* slot) {
-  constexpr uint8_t kSlow = node_flags::kCategorical | node_flags::kMissingZero;
   for (size_t j = 0; j < lanes; ++j) slot[j] = 0;
   auto stepLane = [&](size_t j) {
     const int32_t i = slot[j];
-    const DenseNode& n = tree[i];
-    const double x = featureValue(rows + j * stride, n.feature, kFloat32);
-    int32_t dir;
-    if (FOREST_UNLIKELY((n.flags & kSlow) != 0 || std::isnan(x))) {
-      dir = denseSlowDirection<kLessOrEqual>(nodes, refs[i], x, catBits);
-    } else {
-      dir = kLessOrEqual ? !(x <= n.value) : !(x < n.value);
-    }
-    slot[j] = 2 * i + 1 + dir;
+    slot[j] = 2 * i + 1 +
+              denseDirection<kLessOrEqual, kFloat32>(tree[i], refs + i, rows + j * stride, nodes, catBits);
   };
   for (int32_t d = 0; d < depth; ++d) {
     if (lanes == kLanes) {
@@ -179,6 +196,24 @@ void parallelRows(size_t rows, int32_t threads, size_t workPerRow, Fn&& fn) {
   for (auto& th : pool) th.join();
 }
 
+// XGBoost compares features as float32. Converting a block of float64 rows
+// once is cheaper than converting at every node visit when the model visits
+// many more nodes per row than it has features.
+inline bool convertRowsToFloat(bool float32Features, int32_t numFeatures, size_t trees) {
+  return float32Features && static_cast<size_t>(numFeatures) <= 4 * trees;
+}
+
+template <typename T>
+const float* toFloatBlock(const T* rows, size_t n, size_t stride, size_t numFeatures, std::vector<float>& buf) {
+  buf.resize(n * numFeatures);
+  for (size_t r = 0; r < n; ++r) {
+    const T* src = rows + r * stride;
+    float* dst = buf.data() + r * numFeatures;
+    for (size_t f = 0; f < numFeatures; ++f) dst[f] = static_cast<float>(src[f]);
+  }
+  return buf.data();
+}
+
 }  // namespace
 
 int32_t Model::outputsPerRow(const PredictOptions& opts) const {
@@ -223,7 +258,7 @@ void Model::accumulateBlock(const T* rows, size_t n, size_t stride, size_t tBegi
     const double w = weighted ? treeWeights[t] : 1.0;
     const int32_t denseBase = treeDenseBase[t];
     if (denseBase >= 0) {
-      const DenseNode* tree = denseNodes.data() + denseBase;
+      const auto* tree = denseData<kFloat32>() + denseBase;
       const int32_t* refs = denseRef.data() + denseBase;
       const double* leafValues = denseLeafValues.data() + treeDenseLeafBase[t];
       const int32_t depth = treeDepths[t];
@@ -249,11 +284,11 @@ void Model::accumulateBlock(const T* rows, size_t n, size_t stride, size_t tBegi
 
 template <bool kLessOrEqual, bool kFloat32, typename T>
 void Model::accumulateRowAcrossTrees(const T* row, size_t tBegin, size_t tEnd, double* margin) const {
-  constexpr uint8_t kSlow = node_flags::kCategorical | node_flags::kMissingZero;
   const Node* nodesPtr = nodes.data();
   const uint32_t* cats = catBits.data();
   const bool weighted = !treeWeights.empty();
-  const DenseNode* tree[kLanes];
+  const auto* dense = denseData<kFloat32>();
+  std::remove_pointer_t<decltype(dense)> const* tree[kLanes];
   const int32_t* refs[kLanes];
   int32_t depth[kLanes];
   int32_t slot[kLanes];
@@ -268,7 +303,7 @@ void Model::accumulateRowAcrossTrees(const T* row, size_t tBegin, size_t tEnd, d
       const size_t t = t0 + j;
       const int32_t base = treeDenseBase[t];
       if (base >= 0) {
-        tree[j] = denseNodes.data() + base;
+        tree[j] = dense + base;
         refs[j] = denseRef.data() + base;
         depth[j] = treeDepths[t];
         maxDepth = std::max(maxDepth, depth[j]);
@@ -296,15 +331,7 @@ void Model::accumulateRowAcrossTrees(const T* row, size_t tBegin, size_t tEnd, d
       for (size_t j = 0; j < lanes; ++j) {
         if (d >= depth[j]) continue;
         const int32_t i = slot[j];
-        const DenseNode& nd = tree[j][i];
-        const double x = featureValue(row, nd.feature, kFloat32);
-        int32_t dir;
-        if (FOREST_UNLIKELY((nd.flags & kSlow) != 0 || std::isnan(x))) {
-          dir = denseSlowDirection<kLessOrEqual>(nodesPtr, refs[j][i], x, cats);
-        } else {
-          dir = kLessOrEqual ? !(x <= nd.value) : !(x < nd.value);
-        }
-        slot[j] = 2 * i + 1 + dir;
+        slot[j] = 2 * i + 1 + denseDirection<kLessOrEqual, kFloat32>(tree[j][i], refs[j] + i, row, nodesPtr, cats);
       }
     }
     // Add in tree order so results match the row-blocked path bit for bit.
@@ -331,7 +358,7 @@ void Model::leafBlock(const T* rows, size_t n, size_t stride, size_t tBegin, siz
       const int32_t* leafIds = denseLeafIds.data() + treeDenseLeafBase[t];
       for (size_t r0 = 0; r0 < n; r0 += kLanes) {
         const size_t lanes = std::min(kLanes, n - r0);
-        walkDense<kLessOrEqual, kFloat32>(denseNodes.data() + denseBase, denseRef.data() + denseBase, nodesPtr,
+        walkDense<kLessOrEqual, kFloat32>(denseData<kFloat32>() + denseBase, denseRef.data() + denseBase, nodesPtr,
                                           treeDepths[t], rows + r0 * stride, stride, lanes, cats, slot);
         for (size_t j = 0; j < lanes; ++j) out[(r0 + j) * perRow + col] = leafIds[slot[j]];
       }
@@ -348,6 +375,7 @@ void Model::compile(int32_t maxDenseDepth) {
   treeDenseBase.assign(numTrees(), -1);
   treeDenseLeafBase.assign(numTrees(), -1);
   denseNodes.clear();
+  denseNodes32.clear();
   denseRef.clear();
   denseLeafValues.clear();
   denseLeafIds.clear();
@@ -363,11 +391,14 @@ void Model::compile(int32_t maxDenseDepth) {
     if (depth > maxDenseDepth) continue;
     const size_t internal = (size_t{1} << depth) - 1;
     const size_t leaves = size_t{1} << depth;
-    const size_t base = denseNodes.size();
+    const size_t base = denseRef.size();
     const size_t leafBase = denseLeafValues.size();
     treeDenseBase[t] = static_cast<int32_t>(base);
     treeDenseLeafBase[t] = static_cast<int32_t>(leafBase);
-    denseNodes.resize(base + internal);
+    if (float32Features)
+      denseNodes32.resize(base + internal);
+    else
+      denseNodes.resize(base + internal);
     denseRef.resize(base + internal, -1);
     denseLeafValues.resize(leafBase + leaves);
     denseLeafIds.resize(leafBase + leaves);
@@ -384,22 +415,30 @@ void Model::compile(int32_t maxDenseDepth) {
         denseLeafIds[leafBase + static_cast<size_t>(it.slot) - internal] = src.leafId;
         continue;
       }
-      DenseNode& dn = denseNodes[base + static_cast<size_t>(it.slot)];
+      const size_t at = base + static_cast<size_t>(it.slot);
       if (src.isLeaf()) {
         // Padding: both children lead to copies of this leaf.
         stack.push_back({it.node, 2 * it.slot + 1, it.depth + 1});
         stack.push_back({it.node, 2 * it.slot + 2, it.depth + 1});
         continue;
       }
-      dn.value = src.value;
-      dn.feature = src.feature;
-      dn.flags = src.flags;
+      if (float32Features) {
+        DenseNodeF32& dn = denseNodes32[at];
+        dn.value = static_cast<float>(src.value);  // exact: loaded as float32
+        dn.feature = src.feature | ((src.flags & kSlowFlags) ? DenseNodeF32::kSlowBit : 0);
+      } else {
+        DenseNode& dn = denseNodes[at];
+        dn.value = src.value;
+        dn.feature = src.feature;
+        dn.flags = src.flags;
+      }
       denseRef[base + static_cast<size_t>(it.slot)] = it.node;
       stack.push_back({src.left, 2 * it.slot + 1, it.depth + 1});
       stack.push_back({src.right, 2 * it.slot + 2, it.depth + 1});
     }
   }
   denseNodes.shrink_to_fit();
+  denseNodes32.shrink_to_fit();
   denseRef.shrink_to_fit();
   denseLeafValues.shrink_to_fit();
   denseLeafIds.shrink_to_fit();
@@ -418,14 +457,25 @@ void Model::predictImpl(const T* data, size_t rows, size_t stride, const Predict
   // raw scores are the plain sum (matches the reference library).
   const bool average = averageOutput && !opts.rawScore && usedIterations > 0;
 
+  const bool convert =
+      std::is_same_v<T, double> && convertRowsToFloat(float32Features, numFeatures, tEnd - tBegin);
+  const size_t nf = static_cast<size_t>(numFeatures);
+
   auto work = [&](size_t rBegin, size_t rEnd) {
     std::vector<double> block(kRowBlock * groups);
+    std::vector<float> rowsF32;
     for (size_t b0 = rBegin; b0 < rEnd; b0 += kRowBlock) {
       const size_t bn = std::min(kRowBlock, rEnd - b0);
       std::fill(block.begin(), block.begin() + static_cast<std::ptrdiff_t>(bn * groups), 0.0);
       const T* rowsPtr = data + b0 * stride;
       // XGBoost: x < t on float32 features; LightGBM: x <= t on doubles.
-      if (lessOrEqual) {
+      if (convert) {
+        const float* f = toFloatBlock(rowsPtr, bn, stride, nf, rowsF32);
+        if (lessOrEqual)
+          accumulateBlock<true, true>(f, bn, nf, tBegin, tEnd, block.data());
+        else
+          accumulateBlock<false, true>(f, bn, nf, tBegin, tEnd, block.data());
+      } else if (lessOrEqual) {
         if (float32Features)
           accumulateBlock<true, true>(rowsPtr, bn, stride, tBegin, tEnd, block.data());
         else
@@ -502,12 +552,21 @@ void Model::predictLeafImpl(const T* data, size_t rows, size_t stride, const Pre
   size_t tBegin, tEnd;
   resolveTreeRange(opts, tBegin, tEnd);
   const size_t perRow = tEnd - tBegin;
+  const bool convert = std::is_same_v<T, double> && convertRowsToFloat(float32Features, numFeatures, perRow);
+  const size_t nf = static_cast<size_t>(numFeatures);
   auto work = [&](size_t rBegin, size_t rEnd) {
+    std::vector<float> rowsF32;
     for (size_t b0 = rBegin; b0 < rEnd; b0 += kRowBlock) {
       const size_t bn = std::min(kRowBlock, rEnd - b0);
       const T* rowsPtr = data + b0 * stride;
       double* o = out + b0 * perRow;
-      if (lessOrEqual) {
+      if (convert) {
+        const float* f = toFloatBlock(rowsPtr, bn, stride, nf, rowsF32);
+        if (lessOrEqual)
+          leafBlock<true, true>(f, bn, nf, tBegin, tEnd, o);
+        else
+          leafBlock<false, true>(f, bn, nf, tBegin, tEnd, o);
+      } else if (lessOrEqual) {
         if (float32Features)
           leafBlock<true, true>(rowsPtr, bn, stride, tBegin, tEnd, o);
         else
@@ -596,7 +655,8 @@ size_t Model::memoryUsage() const {
   s += (treeRoots.capacity() + treeDepths.capacity() + treeGroups.capacity()) * sizeof(int32_t);
   s += treeWeights.capacity() * sizeof(double) + baseMargin.capacity() * sizeof(double);
   s += catBits.capacity() * sizeof(uint32_t);
-  s += denseNodes.capacity() * sizeof(DenseNode) + denseRef.capacity() * sizeof(int32_t);
+  s += denseNodes.capacity() * sizeof(DenseNode) + denseNodes32.capacity() * sizeof(DenseNodeF32);
+  s += denseRef.capacity() * sizeof(int32_t);
   s += denseLeafValues.capacity() * sizeof(double) + denseLeafIds.capacity() * sizeof(int32_t);
   s += (treeDenseBase.capacity() + treeDenseLeafBase.capacity()) * sizeof(int32_t);
   for (const auto& f : featureNames) s += f.capacity() + sizeof(std::string);
