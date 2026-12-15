@@ -1,1 +1,179 @@
 # react-native-forest
+
+Run **XGBoost** and **LightGBM** models in React Native at native speed.
+
+A lot of production ML is tabular: fraud scores, churn and propensity models, ranking, risk and pricing. These models are gradient-boosted trees, and React Native has had no good way to run them on the device. react-native-forest loads the model files your data scientists already produce and evaluates them in C++ over JSI. There is no bridge, no serialization, no server round trip and no conversion step.
+
+```ts
+import { loadModel } from 'react-native-forest';
+
+const model = loadModel(modelJson); // booster.save_model("model.json")
+const [pFraud] = model.predictOne({ amount: 129.5, hour: 23, country_risk: 0.7 });
+```
+
+- **Exact parity** with `Booster.predict()`: same probabilities, margins and leaf indices as the Python packages, including missing values, categorical splits, DART and random forests. This is checked in CI against freshly trained models (see [Testing](#testing)).
+- **Fast**: as fast as XGBoost's own predictor and faster than LightGBM's (see [Performance](#performance)). Typed-array input is read in place with no copy.
+- **Small and self-contained**: about 2,700 lines of C++17 with no dependencies. It includes its own JSON/UBJSON parser and doesn't link libxgboost or liblightgbm.
+- **Async when you need it**: `loadModelAsync` and `predictAsync` run on a background thread and keep the JS thread free.
+
+See [`example/`](example) for a complete app: live credit scoring with XGBoost, iris classification with LightGBM, an on-device parity check against the Python libraries, and a benchmark.
+
+## Requirements
+
+- React Native **0.87 or newer** with the New Architecture (the default). The library is a pure C++ TurboModule, and Android autolinking of pure C++ modules arrived in 0.87.
+- iOS and Android. Web is not supported.
+
+## Installation
+
+```sh
+npm install react-native-forest
+cd ios && pod install
+```
+
+No Java, Kotlin or Gradle setup is needed. On Android, autolinking adds the C++ sources to your app's native build.
+
+## Exporting a model
+
+| Library  | Export                                   | Load as                                      |
+| -------- | ---------------------------------------- | -------------------------------------------- |
+| XGBoost  | `booster.save_model("model.json")`       | text (`string`)                              |
+| XGBoost  | `booster.save_model("model.ubj")`        | bytes (`ArrayBuffer` / `Uint8Array`), smaller and faster to parse |
+| LightGBM | `booster.save_model("model.txt")`        | text (`string`)                              |
+
+For scikit-learn wrappers, use `clf.get_booster().save_model(...)` (XGBoost) or `clf.booster_.save_model(...)` (LightGBM). XGBoost models from 1.x through 3.x are supported. The format is detected from the content.
+
+## Usage
+
+### Loading
+
+```ts
+import { loadModel, loadModelAsync, loadModelFromFile, loadModelFromFileAsync } from 'react-native-forest';
+
+// From text or bytes you already have in JS (bundled, fetched, ...)
+const model = loadModel(text);
+const model = await loadModelAsync(arrayBuffer); // parsed off the JS thread
+
+// From a file on the device: read natively, never copied into JS
+const model = await loadModelFromFileAsync(`${documentsDir}/churn.ubj`);
+```
+
+To bundle a model with the app, ship it as an asset and read it with your file-system library of choice, or download it at runtime. Downloading lets you update models without an app release.
+
+### Predicting
+
+```ts
+// One row: an array in feature order, or a record keyed by feature name
+model.predictOne([0.3, null, 12, 1]);            // => [0.82]
+model.predictOne({ age: 31, income: null });     // missing keys and null are "missing"
+
+// A batch: a row-major Float32Array/Float64Array, read in place with no copy
+const X = new Float32Array(rows * model.numFeatures);
+const p = model.predict(X);                      // Float64Array, rows * outputs
+
+// Or arrays of rows
+model.predictRows([[...], [...]]);               // number[][]
+
+// Large batches without blocking the JS thread
+const p = await model.predictAsync(X);
+```
+
+Outputs per row:
+
+| Model                                          | `predict` returns per row                |
+| ---------------------------------------------- | ---------------------------------------- |
+| regression, ranking                            | 1 value                                  |
+| binary classification                          | 1 probability                            |
+| multiclass (`multi:softprob`, `multiclass`, `multiclassova`) | one probability per class  |
+| `multi:softmax`                                | 1 value: the predicted class index       |
+
+Missing values: pass `NaN`, `null` or `undefined`. They follow the learned default direction, exactly as in training. If you trained with a sentinel such as `DMatrix(missing=-999)`, map it to `NaN` before predicting.
+
+Categorical features: pass the integer category codes the model was trained on, such as pandas `.cat.codes`.
+
+### Options
+
+```ts
+model.predict(X, {
+  rawScore: true,        // margins (output_margin=True / raw_score=True)
+  iterationEnd: 100,     // use the first 100 boosting rounds (iteration_range / num_iteration)
+  iterationBegin: 0,
+  numThreads: 0,         // 0 = automatic (large batches only), 1 = calling thread, n = n threads
+});
+
+model.predictLeaf(X);    // leaf index per tree (pred_leaf=True), e.g. for embeddings
+```
+
+### Model info
+
+```ts
+model.format;        // 'xgboost' | 'lightgbm'
+model.objective;     // 'binary:logistic', 'multiclass', ...
+model.numFeatures;
+model.numOutputs;    // classes for multiclass, else 1
+model.numTrees;
+model.numIterations;
+model.featureNames;  // as stored in the model
+model.memoryUsage;   // bytes of native memory
+model.dispose();     // free native memory now instead of at GC
+```
+
+## What's supported
+
+| | XGBoost | LightGBM |
+|---|---|---|
+| Formats | JSON, UBJSON (1.x–3.x layouts) | text model |
+| Boosters | `gbtree`, `dart`, random forests (`num_parallel_tree`) | `gbdt`, `dart`, `goss`, `rf` |
+| Objectives | `reg:*`, `binary:logistic/logitraw/hinge`, `multi:softprob/softmax`, `count:poisson`, `reg:gamma`, `reg:tweedie`, `survival:cox/aft`, `rank:*` | `regression*` (incl. `reg_sqrt`), `binary`, `multiclass`, `multiclassova`, `poisson`, `gamma`, `tweedie`, `cross_entropy`, `cross_entropy_lambda`, `lambdarank`, `rank_xendcg`, `huber`, `fair`, `quantile`, `mape` |
+| Missing values | NaN → learned default | NaN / zero-as-missing / none, as trained |
+| Categorical splits | yes | yes |
+| Iteration ranges, raw scores, leaf indices | yes | yes |
+
+Not supported (loading fails with a clear error): `gblinear`, XGBoost multi-output trees (`multi_strategy="multi_output_tree"`), LightGBM linear trees (`linear_tree=True`) and LightGBM `dump_model()` JSON. SHAP contributions are not implemented yet.
+
+## Performance
+
+Single-threaded, 500 trees, 30 features, 10,000 rows. Measured on an x86-64 Linux server (Xeon @ 2.3 GHz) against the Python packages' own predictors:
+
+| Model | react-native-forest | Reference library |
+| --- | --- | --- |
+| XGBoost, depth 6 | 5.1 µs/row (6.6 µs for a single row) | XGBoost 3.4 `inplace_predict`: 4.8 µs/row |
+| LightGBM, 63 leaves | 13.4 µs/row (21 µs for a single row) | LightGBM 4.7 `predict`: 22.9 µs/row |
+
+Run `npm run bench -- path/to/model.json 10000` to measure your own model. These numbers are from a server CPU. Phones will be slower in absolute terms, but the relative costs carry over.
+
+How it gets there:
+
+- Trees up to depth 8 are compiled into a dense heap layout, the same idea as XGBoost's array layout. The next node is computed (`2i + 1 + dir`) rather than loaded, and each step is branch-free.
+- Batches are processed in row blocks: every tree is walked by a block of rows while it sits in cache. Eight rows go through a tree in lockstep, so the CPU overlaps their independent paths.
+- Single rows interleave eight trees instead, since there is only one row to work on.
+- Deep, unbalanced trees (typical LightGBM leaf-wise models) use a compact pointer layout, with short paths finishing early.
+- Missing, zero-as-missing and categorical handling sits on an out-of-line slow path, so ordinary splits pay nothing for it.
+
+## How it works
+
+```
+JS (src/)  ──►  globalThis.__forest  (JSI host functions, cpp/ForestJsi.cpp)
+                      │
+                      ▼
+            forest::Model (cpp/ForestModel.*): compiled trees, predict
+                      ▲
+   cpp/ModelLoader.cpp: XGBoost JSON/UBJSON + LightGBM text → Model
+```
+
+`NativeForestModule` is a pure C++ TurboModule with a single method, `install()`, which defines `globalThis.__forest`. After that, every call goes straight through JSI: models are `jsi::HostObject`s, and typed arrays are read through their `ArrayBuffer` without copying. Async work runs on a background thread and settles its promise through React Native's `CallInvoker`. Each loaded model is immutable, so concurrent predictions are safe.
+
+## Testing
+
+```sh
+pip install xgboost lightgbm numpy
+python scripts/generate_fixtures.py   # train ~37 small models, record reference outputs
+npm run test:cpp                      # C++ core vs. reference: predictions, margins, leaves
+npm run test:jsi                      # JSI bindings, TS wrapper and the example app's logic inside a real Hermes runtime
+```
+
+- `test/cpp` checks every fixture's predictions, raw margins and leaf indices against the Python libraries. It also checks float32 and float64 input, both tree layouts, single-row versus batch, threads and strides, and the error handling. CI also runs it under AddressSanitizer and UBSan.
+- `test/jsi` builds Hermes from source (the release your React Native version uses) and runs the real bindings. That covers every input form, both async APIs, disposal while a prediction is in flight, error messages, and the compiled TypeScript wrapper.
+
+## License
+
+MIT
