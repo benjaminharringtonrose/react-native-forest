@@ -47,7 +47,20 @@ npm run test:jsi                      # JSI bindings and the TS wrapper inside H
 | `fixtures` | Retrains fixtures with current Python packages and re-runs the C++ tests |
 | `example` | Type check, Metro bundles for both platforms, autolinking and iOS codegen checks |
 | `example-android` | Builds the example's debug APK, which compiles the C++ with the Android NDK |
+| `example-ios` | Builds the example for the iOS simulator through Swift Package Manager |
 | `docs` | Builds this site on pull requests, and deploys it to GitHub Pages on every push to `main` |
+| `release` | On a `v*` tag: checks the version, runs the C++ tests, publishes to npm and creates a GitHub release |
+
+## Releasing
+
+1. Set the new version in both `package.json` and `kVersion` in `cpp/ForestJsi.cpp`, and merge that to `main`.
+2. Tag the merge commit and push the tag:
+
+   ```sh
+   git tag v0.2.0 && git push origin v0.2.0
+   ```
+
+The `release` workflow fails if the tag doesn't match both versions. It publishes with npm provenance, using the `NPM_TOKEN` repository secret. A tag with a hyphen, such as `v0.2.0-rc.1`, is published under the `next` dist-tag and marked as a pre-release.
 
 ## The docs
 
