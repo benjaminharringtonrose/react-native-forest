@@ -1,0 +1,61 @@
+# Testing and CI
+
+## Local prerequisites
+
+- `npm run test:cpp` / `npm run bench`: `cmake` and a C++17 compiler only. No `npm install`
+  needed. Runs in about 10s and builds into `build/test/`.
+- `npm run test:jsi`: `npm install` (for `node_modules/react-native/sdks/.hermesv1version`
+  and `tsc`), `ninja`, `git`. On first run it clones and builds Hermes into `.hermes/` (several
+  minutes, cached after that). Override with `HERMES_DIR` / `HERMES_TAG`; add sanitizers with
+  `FOREST_SANITIZE=ON`. It runs `npm run build` itself, because it tests `lib/commonjs`.
+- Fixture regeneration: `pip install xgboost lightgbm numpy`.
+
+## `test/cpp/forest_test.cpp`
+
+For every `test/fixtures/*.expected.json` (`name`, `model`, `format`, `input`, `predict`, `raw`,
+`leaf`, optional `iterations`), it checks:
+
+- predict, raw and leaf vs the reference. Tolerances: XGBoost `rtol 2e-5, atol 2e-6`; LightGBM
+  `rtol 1e-9, atol 1e-12`; leaves are exact.
+- float32 input (XGBoost only against the reference).
+- **Exact (0 tolerance) equality with the batch result** for: `numThreads=4`, row-by-row,
+  wider stride, and recompiled pointer-only (`compile(0)`) and dense-only (`compile(64)`)
+  layouts. The dense and pointer layouts are checked against the reference.
+- Error cases: empty, garbage, truncated JSON/UBJ, cyclic LightGBM tree, and CRLF line endings loading OK.
+- It prints a micro benchmark at the end.
+
+The test uses a custom `CHECK` macro, not a framework. Add new assertions in the same style.
+
+## `test/jsi`
+
+`jsi_host.cpp` provides the globals `print`, `readText`, `readBytes`, `FIXTURES`, `LIB`,
+`evalModule(path, require)`, and `performance.now`. Scripts signal completion by setting
+`globalThis.__testsDone = true` and report failures through `__testFailures`. The event loop
+times out after 60s.
+
+- `jsi_test.js`: raw `__forest` bindings and the compiled `lib/commonjs` wrapper. It covers input forms,
+  async APIs, dispose during prediction, and error messages.
+- `example_test.js`: compiles `example/src/demo.ts` with `test/jsi/tsconfig.example.json` into
+  `build/example-js` and runs the example's logic, including its parity check.
+
+## Fixtures
+
+`scripts/generate_fixtures.py` **deletes everything in `test/fixtures/`** and retrains 37 cases
+(seeded, single-threaded). `legacy_variant()` rewrites 3.x JSON into the 1.x layout (scalar
+`base_score`, `dart` wrapper, bool `default_left`). CI's `fixtures` job retrains with the
+*latest* xgboost/lightgbm, so upstream format changes surface there even though committed
+fixtures pass.
+
+## CI (`.github/workflows/ci.yml`, `docs.yml`)
+
+| Job | Runs |
+|---|---|
+| `core` | `npm ci`, typecheck, build, `test:cpp` (Release), then ASan+UBSan build of `forest_test` |
+| `jsi` | Hermes (cached by tag) + `scripts/test-jsi.sh` |
+| `example` | example typecheck, Metro bundles (android + ios), asserts autolinking sees a pure C++ dep with `cxxModuleHeaderName: NativeForestModule`, asserts iOS codegen maps `Forest` → `ForestModuleProvider` |
+| `example-android` | `./gradlew :app:assembleDebug` (arm64-v8a) and greps `__forest` in `libappmodules.so` |
+| `fixtures` | regenerate fixtures with current Python packages, then `test:cpp` |
+| `docs` | builds the site on PRs touching docs; deploys to GitHub Pages on `main` |
+
+Before finishing a C++ change, run at least `npm run test:cpp` plus the sanitizer build.
+For JSI or TS changes, also run `npm run typecheck` and `npm run test:jsi`.
