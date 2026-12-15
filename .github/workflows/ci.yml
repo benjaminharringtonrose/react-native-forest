@@ -132,7 +132,9 @@ jobs:
         working-directory: example
       - name: Package.swift is picked up as a self-managed package
         working-directory: example
-        run: npx react-native spm sync | tee build-sync.log && grep -q 'Self-managed: ReactNativeForest' build-sync.log
+        run: |
+          npx react-native spm sync | tee build-sync.log
+          grep -q 'Self-managed: ReactNativeForest' build-sync.log
       - name: Build for the simulator
         working-directory: example/ios
         run: >
