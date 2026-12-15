@@ -27,6 +27,7 @@ const docsDir = join(root, 'docs');
 const outDir = resolve(root, process.argv[2] ?? 'build/docs');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const repoUrl = 'https://github.com/benjaminharringtonrose/react-native-forest';
+const siteUrl = pkg.homepage;
 
 // Sidebar order. Each id is a docs/<id>.md file and the page's hash route.
 const ORDER = [
@@ -231,6 +232,11 @@ const html = `<!DOCTYPE html>
 <title>react-native-forest docs</title>
 <meta name="claude:search" content="Documentation website for react-native-forest, a React Native library that runs XGBoost and LightGBM gradient-boosted tree models on the device over JSI. Readers browse guides, an API reference, supported models, performance notes and troubleshooting from a sidebar, with search. Styled like an engineering datasheet with a cobalt title strip.">
 <meta name="description" content="${esc(pkg.description)}">
+<link rel="canonical" href="${esc(siteUrl)}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="react-native-forest">
+<meta property="og:description" content="${esc(pkg.description)}">
+<meta property="og:url" content="${esc(siteUrl)}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">

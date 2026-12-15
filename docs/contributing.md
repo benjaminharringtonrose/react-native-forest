@@ -47,7 +47,7 @@ npm run test:jsi                      # JSI bindings and the TS wrapper inside H
 | `fixtures` | Retrains fixtures with current Python packages and re-runs the C++ tests |
 | `example` | Type check, Metro bundles for both platforms, autolinking and iOS codegen checks |
 | `example-android` | Builds the example's debug APK, which compiles the C++ with the Android NDK |
-| `docs` | Builds this site |
+| `docs` | Builds this site on pull requests, and deploys it to GitHub Pages on every push to `main` |
 
 ## The docs
 
@@ -57,7 +57,7 @@ The pages are Markdown in `docs/`. To build the site:
 npm run docs:build   # writes build/docs/index.html
 ```
 
-The result is a single self-contained HTML file.
+The result is a single self-contained HTML file. The `docs` workflow builds it on every pull request that touches `docs/`, so broken links fail the check. Every merge to `main` that changes the docs publishes the site to GitHub Pages.
 
 ## Adding a model feature
 
