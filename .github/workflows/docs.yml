@@ -1,0 +1,53 @@
+name: Docs
+
+# Builds the documentation site on every change to it. Deploying to GitHub
+# Pages is opt-in: it runs only on main, and only once the repository variable
+# DOCS_DEPLOY is set to "true" (Settings > Secrets and variables > Actions >
+# Variables) and Pages is set to deploy from GitHub Actions (Settings > Pages >
+# Source). A GitHub Pages site is public, even for a private repository.
+
+on:
+  push:
+    branches: [main]
+    paths: [docs/**, scripts/build-docs.mjs, package.json, package-lock.json, .github/workflows/docs.yml]
+  pull_request:
+    paths: [docs/**, scripts/build-docs.mjs, package.json, package-lock.json, .github/workflows/docs.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run docs:build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/docs
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DOCS_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
