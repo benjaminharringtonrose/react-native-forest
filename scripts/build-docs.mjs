@@ -44,6 +44,7 @@ const ORDER = [
   'supported-models',
   'troubleshooting',
   'performance',
+  'compared-with-onnx',
   'how-it-works',
   'contributing',
 ];

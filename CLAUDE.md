@@ -35,6 +35,7 @@ npm run build        # lib/module, lib/commonjs, lib/typescript
 npm run bench -- path/to/model.json 10000
 npm run docs:build   # build/docs/index.html; fails on broken internal links
 python scripts/generate_fixtures.py   # needs pip install xgboost lightgbm numpy; rewrites test/fixtures/ entirely
+python scripts/compare_onnx.py        # fixtures vs ONNX Runtime (also needs onnx onnxmltools onnxruntime); source of docs/compared-with-onnx.md
 
 # Sanitizers (CI runs this)
 cmake -S test/cpp -B build/asan -DCMAKE_BUILD_TYPE=Debug -DFOREST_SANITIZE=ON && cmake --build build/asan -j && ./build/asan/forest_test test/fixtures
