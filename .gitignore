@@ -1,0 +1,7 @@
+node_modules/
+lib/
+build/
+*.tgz
+.DS_Store
+__pycache__/
+.hermes/

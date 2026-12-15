@@ -1,0 +1,21 @@
+# Built by the React Native app on Android through autolinking
+# (react-native.config.js -> cxxModuleCMakeListsPath). Defines the
+# `react-native-forest` target that the app's libappmodules links against.
+cmake_minimum_required(VERSION 3.13)
+set(CMAKE_VERBOSE_MAKEFILE on)
+
+add_library(react-native-forest STATIC
+  ${CMAKE_CURRENT_LIST_DIR}/JsonValue.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/ForestModel.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/ModelLoader.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/ForestJsi.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/NativeForestModule.cpp)
+
+target_include_directories(react-native-forest PUBLIC ${CMAKE_CURRENT_LIST_DIR})
+target_compile_features(react-native-forest PRIVATE cxx_std_20)
+target_compile_options(react-native-forest PRIVATE -O3 -fexceptions -frtti -Wall)
+
+# The app's CMake (ReactNative-application.cmake) provides these prefab targets.
+target_link_libraries(react-native-forest
+  jsi
+  reactnative)

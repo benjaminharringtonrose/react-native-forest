@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  core:
+    name: C++ core + TypeScript
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - name: C++ tests (release)
+        run: npm run test:cpp
+      - name: C++ tests (ASan + UBSan)
+        run: |
+          cmake -S test/cpp -B build/asan -DCMAKE_BUILD_TYPE=Debug -DFOREST_SANITIZE=ON
+          cmake --build build/asan -j
+          ./build/asan/forest_test test/fixtures
+
+  jsi:
+    name: JSI bindings in Hermes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - run: npm ci
+      - id: hermes
+        run: echo "tag=$(cat node_modules/react-native/sdks/.hermesv1version)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: .hermes
+          key: hermes-${{ runner.os }}-${{ steps.hermes.outputs.tag }}
+      - run: scripts/test-jsi.sh
+
+  fixtures:
+    name: Fixtures match current XGBoost / LightGBM
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install xgboost lightgbm numpy
+      - run: python scripts/generate_fixtures.py
+      - name: C++ tests against freshly trained models
+        run: |
+          cmake -S test/cpp -B build/test -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/test -j
+          ./build/test/forest_test test/fixtures
