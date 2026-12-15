@@ -4,7 +4,7 @@
 
 Run **XGBoost** and **LightGBM** models in React Native at native speed.
 
-A lot of production ML is tabular: fraud scores, churn and propensity models, ranking, risk and pricing. These models are gradient-boosted trees, and React Native has had no good way to run them on the device. react-native-forest loads the model files your data scientists already produce and evaluates them in C++ over JSI. There is no bridge, no serialization, no server round trip and no conversion step.
+A lot of production ML is tabular: fraud scores, churn and propensity models, ranking, risk and pricing. These models are gradient-boosted trees. To score them in a React Native app, the usual options are to call a server, port the model to JavaScript, or convert it to ONNX and run it with ONNX Runtime. react-native-forest is another option: it loads the model files your data scientists already produce and evaluates them in C++ over JSI. There is no bridge, no serialization, no server round trip and no conversion step.
 
 ```ts
 import { loadModel } from 'react-native-forest';
@@ -153,6 +153,24 @@ How it gets there:
 - Single rows interleave eight trees instead, since there is only one row to work on.
 - Deep, unbalanced trees (typical LightGBM leaf-wise models) use a compact pointer layout, with short paths finishing early.
 - Missing, zero-as-missing and categorical handling sits on an out-of-line slow path, so ordinary splits pay nothing for it.
+
+## Compared with ONNX Runtime
+
+[ONNX Runtime](https://onnxruntime.ai) (`onnxruntime-react-native`) can also run these models after converting them with `onnxmltools`. Measured on the same models and the same machine:
+
+| | react-native-forest | ONNX Runtime |
+| --- | --- | --- |
+| Model types | XGBoost and LightGBM only | Neural networks, scikit-learn, tree ensembles and more |
+| Model input | The saved XGBoost or LightGBM file | A converted `.onnx` file |
+| XGBoost results | Match Python on all test fixtures | Match on 21 of 27; cox, logitraw, ranking and multi-quantile objectives convert to wrong output |
+| LightGBM results | Match Python exactly | Within about 1e-6 (thresholds and leaf values stored as float32) |
+| XGBoost speed (batch / one row) | 2.15 µs/row / 3.5 µs | 7.2 µs/row / 13.5 µs |
+| LightGBM speed (batch / one row) | 10.4 µs/row / 9.2 µs | 7.1 µs/row / 12.7 µs |
+| Native code (arm64) | about 0.2 MB | about 25.8 MB (Android) |
+| Hardware acceleration | No | CoreML and NNAPI execution providers |
+| Maturity | New (0.1.0) | Widely used, maintained by Microsoft |
+
+The fixtures were written to test react-native-forest, so they cover what it supports. The full methodology, the limits of this comparison and a script to reproduce it are in [Compared with ONNX Runtime](https://benjaminharringtonrose.github.io/react-native-forest/#compared-with-onnx).
 
 ## How it works
 

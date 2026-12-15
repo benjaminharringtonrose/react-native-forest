@@ -5,9 +5,9 @@ group: Internals
 
 # Compared with ONNX Runtime
 
-[ONNX Runtime](https://onnxruntime.ai) can also run gradient-boosted trees in a React Native app, through `onnxruntime-react-native`. It is a general-purpose engine: the same runtime runs neural networks, scikit-learn pipelines and tree ensembles. react-native-forest does one thing. It loads XGBoost and LightGBM model files as they are and evaluates them directly.
+[ONNX Runtime](https://onnxruntime.ai) can also run gradient-boosted trees in a React Native app, through `onnxruntime-react-native`. It is a general-purpose engine: the same runtime runs neural networks, scikit-learn pipelines and tree ensembles. react-native-forest only runs XGBoost and LightGBM models, and loads their saved files directly.
 
-This page compares the two on accuracy, speed, size and setup. All numbers come from the measurements below. They aren't estimates, and the comparison can be re-run with `scripts/compare_onnx.py`.
+This page compares the two on accuracy, speed, size and setup, so you can decide which fits your app. All numbers come from the measurements below, which can be re-run with `scripts/compare_onnx.py`. Read [Limits of this comparison](#compared-with-onnx--limits-of-this-comparison) before relying on them.
 
 ## Summary
 
@@ -17,12 +17,30 @@ This page compares the two on accuracy, speed, size and setup. All numbers come 
 | XGBoost accuracy | Matches `Booster.predict()` on every fixture | Matches on 21 of 27 fixtures; 5 objectives give wrong output |
 | LightGBM accuracy | Matches to the last bit (one objective is 1 ulp off) | Within about 1e-6, never exact |
 | Speed, XGBoost | 2.15 µs/row batch, 3.5 µs single row | 7.2 µs/row batch, 13.5 µs single row |
-| Speed, LightGBM | 10.4 µs/row batch, 9.2 µs single row | **7.1 µs/row batch**, 12.7 µs single row |
+| Speed, LightGBM | 10.4 µs/row batch, 9.2 µs single row | 7.1 µs/row batch, 12.7 µs single row |
 | Native code size (arm64) | about 0.2 MB | about 25.8 MB (`libonnxruntime.so`, Android) |
+| JavaScript API | Synchronous `predict()`, plus async variants | Async `session.run()` with tensors |
 | iOS integration | Swift Package Manager or CocoaPods, autolinked | CocoaPods (`onnxruntime-c` pod) |
 | Other model types | No | Yes: neural networks, scikit-learn, CatBoost and more |
+| Hardware acceleration | No | CoreML and NNAPI execution providers |
+| Maturity | New: first release (0.1.0) in December 2026, one maintainer | Widely used in production, maintained by Microsoft |
 
-If the app only runs XGBoost or LightGBM models, react-native-forest gives exact results with no conversion step, from far less native code. If it also runs neural networks or other model types, ONNX Runtime covers them all with one runtime. ONNX Runtime is also faster for large LightGBM batches.
+## Choosing
+
+ONNX Runtime fits better when:
+
+- The app runs, or may later run, neural networks or other non-tree models, so one runtime can serve all of them.
+- The model is a scikit-learn pipeline with preprocessing that should travel with it.
+- Most scoring is in large LightGBM batches, where it was about 1.45× faster here.
+- You want a runtime with a long track record and a large user base.
+
+react-native-forest fits better when:
+
+- Every model is XGBoost or LightGBM, and you'd rather ship the saved file than add a conversion step.
+- The model uses an objective that `onnxmltools` doesn't convert correctly (see [XGBoost](#compared-with-onnx--xgboost) below), or predictions must match Python exactly.
+- App size matters, or most scoring is one row at a time.
+
+Either way, compare a sample of on-device predictions with Python before shipping.
 
 ## Accuracy
 
@@ -64,10 +82,10 @@ Single thread on an Apple M4, 500 trees, 30 features, 10,000 rows of float32 inp
 
 | Model | react-native-forest batch | ONNX Runtime batch | react-native-forest single row | ONNX Runtime single row |
 |---|---|---|---|---|
-| XGBoost, depth 6 | **2.15 µs/row** | 7.2 µs/row | **3.5 µs** | 13.5 µs |
-| LightGBM, 63 leaves | 10.4 µs/row | **7.1 µs/row** | **9.2 µs** | 12.7 µs |
+| XGBoost, depth 6 | 2.15 µs/row | 7.2 µs/row | 3.5 µs | 13.5 µs |
+| LightGBM, 63 leaves | 10.4 µs/row | 7.1 µs/row | 9.2 µs | 12.7 µs |
 
-For large LightGBM batches, ONNX Runtime is about 1.45× faster. Its nodes hold float32 thresholds, so they are smaller than react-native-forest's float64 LightGBM nodes. That is also why its LightGBM results aren't exact. For single rows, which is what most apps score, react-native-forest is faster for both libraries.
+For large LightGBM batches, ONNX Runtime was about 1.45× faster. Its nodes hold float32 thresholds, so they are smaller than react-native-forest's float64 LightGBM nodes. That is also why its LightGBM results aren't exact. For single rows, react-native-forest was faster with both libraries' models.
 
 These numbers leave out JavaScript. In an app, react-native-forest's synchronous `predict()` calls straight into C++ through JSI. `onnxruntime-react-native` uses an async, promise-based API with tensors, which has its own per-call overhead. That overhead wasn't measured here.
 
@@ -82,6 +100,16 @@ ONNX Runtime can be shrunk with a custom minimal build that includes only the op
 
 - **react-native-forest:** you ship the file `save_model()` wrote. The library is a pure C++ TurboModule. It autolinks on Android and on iOS, through Swift Package Manager or CocoaPods.
 - **ONNX Runtime:** every model goes through `onnxmltools` first. Check each converted model against Python yourself, because, as the tables above show, some objectives convert without error but predict wrong values. `onnxruntime-react-native` 1.24.3 doesn't include a `Package.swift`, so on iOS it installs through CocoaPods only.
+
+## Limits of this comparison
+
+- **The test set favours react-native-forest.** The fixtures were written to test react-native-forest, so they cover exactly the objectives it supports and nothing it doesn't. They aren't a neutral benchmark.
+- **The tolerances are react-native-forest's own.** For most apps, LightGBM results within 1e-6 make no practical difference.
+- **Conversion results depend on the converter.** These are for onnxmltools 1.17.0. Later releases may fix the objectives that failed here.
+- **Speed was measured on one desktop CPU, with one pair of models.** Phones are slower in absolute terms, the ratios can differ, and the JavaScript-side cost of each API wasn't measured.
+- **Size compares the full ONNX Runtime build.** A custom minimal build with only the needed operators can be much smaller; its size wasn't measured.
+- **The iOS size wasn't measured.** Its download host failed a TLS certificate check at the time of testing.
+- **ONNX Runtime has features this comparison doesn't cover:** hardware execution providers, quantization and the wider ONNX tooling ecosystem.
 
 ## Reproducing
 
