@@ -1,0 +1,38 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # GitHub release
+      id-token: write # npm provenance
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - name: Tag matches package.json and kVersion
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg="$(node -p "require('./package.json').version")"
+          cpp="$(sed -nE 's/.*kVersion = "([^"]+)".*/\1/p' cpp/ForestJsi.cpp)"
+          echo "tag=$tag package.json=$pkg kVersion=$cpp"
+          test "$tag" = "$pkg" && test "$tag" = "$cpp"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:cpp
+      - name: Publish
+        run: npm publish --provenance --access public $( [[ "$GITHUB_REF_NAME" == *-* ]] && echo --tag next )
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_ACCESS_TOKEN }}
+      - name: GitHub release
+        run: gh release create "$GITHUB_REF_NAME" --generate-notes $( [[ "$GITHUB_REF_NAME" == *-* ]] && echo --prerelease )
+        env:
+          GH_TOKEN: ${{ github.token }}
