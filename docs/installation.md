@@ -24,9 +24,10 @@ npm install react-native-forest
 
 ### iOS
 
-```sh
-cd ios && pod install
-```
+There is no separate install step. The package ships a `Package.swift` and a podspec, so it links whichever way your app gets React Native:
+
+- **Swift Package Manager** (React Native 0.87+, an app set up with `npx react-native spm`): React Native autolinks the package from its `Package.swift`. `npx react-native run-ios` syncs the Swift packages before it builds. If you build from Xcode instead, run `npx react-native spm sync` once after installing.
+- **CocoaPods**: `npx react-native run-ios` runs `pod install` for you when your native dependencies change. You don't need to run it yourself.
 
 ### Android
 

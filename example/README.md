@@ -19,9 +19,10 @@ npm install
 cd example
 npm install
 
-npm run pods      # iOS only: bundle install && pod install
 npm run ios       # or: npm run android
 ```
+
+The iOS project uses Swift Package Manager, so there is no CocoaPods step. On macOS, `npm install` runs [`scripts/setup-ios.js`](scripts/setup-ios.js), which runs `npx react-native spm` to generate the Swift packages in the gitignored `ios/build/` folder. The first run downloads React Native's prebuilt XCFrameworks. After that, `npm run ios` and Xcode builds of `ios/ForestExample.xcodeproj` keep the packages in sync.
 
 The app uses the library straight from the repository (`../src` for JS, `../cpp` and `../ios` for native code):
 

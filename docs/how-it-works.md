@@ -23,7 +23,7 @@ cpp/JsonValue.cpp              JSON + UBJSON parser
 `NativeForestModule` is a **pure C++ TurboModule**: it has no Objective-C, Java or Kotlin. Its only method is `install()`, which defines `globalThis.__forest` in the JS runtime. From then on, JavaScript calls C++ directly through JSI, without the TurboModule method dispatch.
 
 - **Android:** `react-native.config.js` points autolinking at `cpp/CMakeLists.txt`. The sources are compiled into the app's `libappmodules.so`, and the generated `autolinking.cpp` registers the module.
-- **iOS:** the podspec compiles the same sources. `codegenConfig.ios.modulesProvider` maps the module name `Forest` to `ForestModuleProvider`, a small Objective-C++ class that creates the C++ module.
+- **iOS:** the same sources are compiled by `Package.swift` (Swift Package Manager apps) or the podspec (CocoaPods apps). `codegenConfig.ios.modulesProvider` maps the module name `Forest` to `ForestModuleProvider`, a small Objective-C++ class that creates the C++ module.
 
 ## JSI bindings
 

@@ -5,7 +5,7 @@
   "scripts": {
     "android": "react-native run-android",
     "ios": "react-native run-ios",
-    "pods": "cd ios && bundle install && bundle exec pod install",
+    "postinstall": "node scripts/setup-ios.js",
     "start": "react-native start",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

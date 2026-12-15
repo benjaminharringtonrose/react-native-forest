@@ -114,6 +114,32 @@ jobs:
           unzip -o -q app/build/outputs/apk/debug/app-debug.apk 'lib/arm64-v8a/libappmodules.so' -d build/apk
           strings build/apk/lib/arm64-v8a/libappmodules.so | grep -q __forest
 
+  example-ios:
+    name: Example app (iOS build, Swift Package Manager)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            example/package-lock.json
+      - run: npm ci
+      - name: npm ci (its postinstall runs `react-native spm`)
+        run: npm ci
+        working-directory: example
+      - name: Package.swift is picked up as a self-managed package
+        working-directory: example
+        run: npx react-native spm sync | tee build-sync.log && grep -q 'Self-managed: ReactNativeForest' build-sync.log
+      - name: Build for the simulator
+        working-directory: example/ios
+        run: >
+          xcodebuild -project ForestExample.xcodeproj -scheme ForestExample
+          -configuration Debug -sdk iphonesimulator -derivedDataPath build/DerivedData
+          CODE_SIGNING_ALLOWED=NO build
+
   fixtures:
     name: Fixtures match current XGBoost / LightGBM
     runs-on: ubuntu-latest
