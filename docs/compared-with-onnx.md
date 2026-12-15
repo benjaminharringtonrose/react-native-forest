@@ -37,44 +37,51 @@ ONNX Runtime fits better when:
 react-native-forest fits better when:
 
 - Every model is XGBoost or LightGBM, and you'd rather ship the saved file than add a conversion step.
-- The model uses an objective that `onnxmltools` doesn't convert correctly (see [XGBoost](#compared-with-onnx--xgboost) below), or predictions must match Python exactly.
+- The model uses an objective that `onnxmltools` doesn't convert correctly (see [XGBoost](#compared-with-onnx--xgboost-models-in-onnx-runtime) below), or predictions must match Python exactly.
 - App size matters, or most scoring is one row at a time.
 
 Either way, compare a sample of on-device predictions with Python before shipping.
 
 ## Accuracy
 
-Every fixture in `test/fixtures/` was converted to ONNX and run in ONNX Runtime. The outputs were compared with the Python reference predictions, under the same tolerances react-native-forest is tested with (XGBoost: rtol 2e-5, atol 2e-6; LightGBM: rtol 1e-9, atol 1e-12).
+Both runtimes were checked against the same reference: the predictions the Python packages make for each fixture in `test/fixtures/`, under react-native-forest's test tolerances (XGBoost: rtol 2e-5, atol 2e-6; LightGBM: rtol 1e-9, atol 1e-12).
 
-Versions: onnxmltools 1.17.0, onnx 1.23.2, ONNX Runtime 1.32.0, XGBoost 3.4.1 and LightGBM 4.7.0. Each XGBoost model was converted both as a raw `Booster` and through the matching scikit-learn wrapper (`XGBClassifier`, `XGBRegressor` or `XGBRanker`), with float32 and float64 input, and the best result was kept.
+| | react-native-forest | ONNX Runtime |
+|---|---|---|
+| XGBoost fixtures within tolerance | 27 of 27 | 21 of 27 |
+| LightGBM fixtures within tolerance | 24 of 24 | 0 of 24 (23 within 1e-6; 1 can't be converted) |
 
-### XGBoost
+react-native-forest's results come from its own test suite (`npm run test:cpp`), which runs in CI. The rest of this section explains the ONNX Runtime results.
 
-21 of 27 fixtures match XGBoost within tolerance. Like react-native-forest, ONNX Runtime compares in float32 here, as XGBoost does.
+To get the ONNX models, each fixture was converted with onnxmltools and run in ONNX Runtime. Versions: onnxmltools 1.17.0, onnx 1.23.2, ONNX Runtime 1.32.0, XGBoost 3.4.1 and LightGBM 4.7.0. Each XGBoost model was converted both as a raw `Booster` and through the matching scikit-learn wrapper (`XGBClassifier`, `XGBRegressor` or `XGBRanker`), with float32 and float64 input. The best of those attempts is what's reported.
 
-These six don't:
+### XGBoost models in ONNX Runtime
 
-| Fixture | What happens |
+In ONNX Runtime, 21 of the 27 XGBoost fixtures match XGBoost within tolerance. ONNX Runtime compares in float32 here, as XGBoost and react-native-forest do.
+
+These six fixtures fail in ONNX Runtime. All six pass in react-native-forest:
+
+| Fixture | What happens with ONNX |
 |---|---|
-| `survival:cox` | Converts without error. The output is the raw margin instead of `exp(margin)`, off by up to 2,489. |
-| `binary:logitraw` | As a `Booster`, it's treated as `binary:logistic`, so the output is a probability instead of a margin. `XGBClassifier` raises `Unexpected objective`. |
-| `rank:pairwise`, `rank:ndcg` | As a `Booster`, they're treated as `binary:logistic`, with no error. `XGBRanker` isn't supported by the converter. |
-| `reg:quantileerror` with 3 quantiles | Converts without error. All trees are summed into the first output and the other two outputs are 0. |
-| `iteration_range` | ONNX has no option to use only some of the trees at inference. You would have to export a truncated model for each range. |
+| `survival:cox` | onnxmltools converts it without error, but ONNX Runtime outputs the raw margin instead of `exp(margin)`, off by up to 2,489. |
+| `binary:logitraw` | As a `Booster`, onnxmltools treats it as `binary:logistic`, so ONNX Runtime outputs a probability instead of a margin. Through `XGBClassifier`, onnxmltools raises `Unexpected objective`. |
+| `rank:pairwise`, `rank:ndcg` | As a `Booster`, onnxmltools treats them as `binary:logistic`, with no error. onnxmltools doesn't support `XGBRanker`. |
+| `reg:quantileerror` with 3 quantiles | onnxmltools converts it without error, but sums all trees into the first output; ONNX Runtime returns 0 for the other two. |
+| `iteration_range` | ONNX Runtime has no option to use only some of the trees at inference. You would need a separately exported, truncated model for each range. (react-native-forest supports this through `iterationBegin` and `iterationEnd`.) |
 
-`binary:hinge` works only through `XGBClassifier`. As a raw `Booster`, the converter treats it as regression and returns margins.
+`binary:hinge` converts correctly only through `XGBClassifier`. As a raw `Booster`, onnxmltools treats it as regression, and ONNX Runtime returns margins.
 
-When the converter can't recognize the objective of a raw `Booster`, it guesses `binary:logistic`. That is why several of these failures produce no error, only wrong numbers.
+When onnxmltools can't recognize the objective of a raw `Booster`, it guesses `binary:logistic`. That is why several of these failures produce no error, only wrong numbers.
 
-### LightGBM
+### LightGBM models in ONNX Runtime
 
-All 23 LightGBM fixtures that can be converted (every one except the iteration limit) are within 1e-6 of LightGBM's output, and none is off by more than 1e-3. None matches exactly: 56 to 60 of the 60 rows in each fixture fall outside the 1e-9 tolerance.
+In ONNX Runtime, all 23 LightGBM fixtures that can be converted are within 1e-6 of LightGBM's output, and none is off by more than 1e-3. (The iteration-limit fixture can't be converted, for the same reason as with XGBoost.) None matches exactly: in each fixture, 56 to 60 of the 60 rows fall outside the 1e-9 tolerance.
 
-The cause is in the converted model. Even with float64 input, the ONNX graph stores split thresholds and leaf values as float32 (`nodes_values` and `target_weights` are `FLOATS` attributes). LightGBM itself uses float64, and so does react-native-forest, which is why its LightGBM output is bit-identical.
+The cause is in the model onnxmltools produces. Even with float64 input, the ONNX graph stores split thresholds and leaf values as float32 (`nodes_values` and `target_weights` are `FLOATS` attributes). LightGBM itself uses float64, and so does react-native-forest, which is why react-native-forest's LightGBM output is bit-identical.
 
-On a larger model (500 trees, 63 leaves, 10,000 rows), the largest difference was 2.8e-7 with float64 input and 2.2e-6 with float32 input. That is negligible for most apps. It still matters if you compare on-device scores with server scores exactly, or apply a hard cutoff to a score.
+On a larger model (500 trees, 63 leaves, 10,000 rows), ONNX Runtime's largest difference from LightGBM was 2.8e-7 with float64 input and 2.2e-6 with float32 input. That is negligible for most apps. It still matters if you compare on-device scores with server scores exactly, or apply a hard cutoff to a score.
 
-The converter can't produce a float64-input classifier (binary or multiclass), so those models run with float32 input.
+onnxmltools can't produce a float64-input LightGBM classifier (binary or multiclass), so those models run in ONNX Runtime with float32 input.
 
 ## Speed
 
