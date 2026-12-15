@@ -7,5 +7,5 @@
     }
   },
   "include": ["**/*.ts", "**/*.tsx"],
-  "exclude": ["**/node_modules", "**/Pods", "build"]
+  "exclude": ["**/node_modules", "build", "ios/build"]
 }

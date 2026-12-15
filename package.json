@@ -13,6 +13,7 @@
     "cpp",
     "ios",
     "react-native-forest.podspec",
+    "Package.swift",
     "react-native.config.js",
     "!**/__tests__",
     "!**/.*"
@@ -52,6 +53,9 @@
     "marked": "18.3.0",
     "react-native": "0.89.0",
     "typescript": "^5.6.0"
+  },
+  "swiftpmConfig": {
+    "name": "ReactNativeForest"
   },
   "codegenConfig": {
     "name": "RNForestSpec",

@@ -13,7 +13,8 @@ The native module isn't in the binary you're running.
 
 - Rebuild the app after installing. A JS reload is not enough.
 - Check that you're on React Native 0.87 or newer, with the New Architecture enabled.
-- iOS: run `pod install` again and make sure `react-native-forest` shows up in the output.
+- iOS with Swift Package Manager: run `npx react-native spm sync` and check that its output lists `Self-managed: ReactNativeForest`.
+- iOS with CocoaPods: run `npx react-native run-ios --force-pods` and check that `react-native-forest` shows up in the pod install output.
 - Android: run `npx react-native config` and check that `react-native-forest` shows `"isPureCxxDependency": true`.
 - Expo Go can't load native modules. Use a development build.
 

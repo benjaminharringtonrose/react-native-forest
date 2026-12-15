@@ -31,10 +31,10 @@ See [`example/`](example) for a complete app: live credit scoring with XGBoost, 
 
 ```sh
 npm install react-native-forest
-cd ios && pod install
+npx react-native run-ios   # or run-android
 ```
 
-No Java, Kotlin or Gradle setup is needed. On Android, autolinking adds the C++ sources to your app's native build.
+There is no other setup. On iOS the package supports both Swift Package Manager and CocoaPods, and `run-ios` links it either way: it syncs the Swift packages, or runs `pod install` for you. On Android, autolinking adds the C++ sources to your app's native build, with no Java, Kotlin or Gradle setup. See [Installation](https://benjaminharringtonrose.github.io/react-native-forest/#installation) for details.
 
 ## Exporting a model
 
