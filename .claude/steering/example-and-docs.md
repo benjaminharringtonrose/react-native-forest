@@ -1,0 +1,33 @@
+# Example app and docs site
+
+## Example app (`example/`)
+
+React Native 0.89 / React 19.3 app (Node ≥ 22.11). It has its own `package.json`, lockfile and
+`node_modules`, so install in both the root and `example/`.
+
+- **Library wiring**: `example/react-native.config.js` autolinks the repo root as
+  `react-native-forest`. `example/metro.config.js` maps the package to the root (`../src` via the
+  `react-native` field), watches the root, and **blocks** the root's `node_modules`, `lib`, `build`
+  and `.hermes`, so there's exactly one copy of react/react-native.
+- JS edits in `../src` hot-reload. Edits in `../cpp` need a native rebuild (`npm run ios` / `npm run android`).
+- iOS: `npm run pods` (bundle install + pod install). Android: no extra setup.
+- `src/demo.ts` holds all library usage, with no UI code. `example_test.js` runs it in Hermes, so
+  keep it free of React Native imports beyond `react-native-forest`. `App.tsx` + `src/components/ui.tsx` are the UI.
+- `src/models/creditRiskModel.ts` (XGBoost, 150 trees, 7 named features), `irisModel.ts`
+  (LightGBM multiclass) and `reference.ts` (Python predictions for the parity card) are
+  **generated** by `example/scripts/train_models.py` (`npm run train`; needs scikit-learn too).
+  Don't edit them by hand.
+
+## Docs site (`docs/`)
+
+- Each page is `docs/<id>.md` with required front matter `title:` and `group:`. The build throws
+  without them.
+- Sidebar order is the `ORDER` array in `scripts/build-docs.mjs`. Add new pages there.
+- `npm run docs:build` writes one self-contained `build/docs/index.html` with hash routing
+  (`#page` / `#page--heading`). Broken internal links fail the build.
+- Assets: `docs/site/app.js`, `docs/site/style.css`. Highlighting via highlight.js (ts, tsx, js,
+  python, sh, json registered; register others in the script if you use them).
+- Published to GitHub Pages by `.github/workflows/docs.yml` on pushes to `main`.
+
+When you change behavior, update the matching page (`api-reference`, `supported-models`,
+`how-it-works`, `performance`, `troubleshooting`) and the README tables.
