@@ -16,6 +16,8 @@ const [pFraud] = model.predictOne({ amount: 129.5, hour: 23, country_risk: 0.7 }
 - **Small and self-contained**: about 2,700 lines of C++17 with no dependencies. It includes its own JSON/UBJSON parser and doesn't link libxgboost or liblightgbm.
 - **Async when you need it**: `loadModelAsync` and `predictAsync` run on a background thread and keep the JS thread free.
 
+Full documentation lives in [`docs/`](docs). Run `npm run docs:build` to build it as a website at `build/docs/index.html`.
+
 See [`example/`](example) for a complete app: live credit scoring with XGBoost, iris classification with LightGBM, an on-device parity check against the Python libraries, and a benchmark.
 
 ## Requirements

@@ -1,0 +1,53 @@
+---
+title: Installation
+group: Getting started
+---
+
+# Installation
+
+## Requirements
+
+| | Minimum |
+|---|---|
+| React Native | **0.87**, with the New Architecture (the default since 0.76) |
+| iOS | the deployment target of your React Native version |
+| Android | the `minSdkVersion` of your React Native version |
+| Platforms | iOS and Android. Web is not supported. |
+
+The library is a pure C++ TurboModule. React Native added Android autolinking for pure C++ modules in 0.87, which is why that is the minimum version.
+
+## Add the package
+
+```sh
+npm install react-native-forest
+```
+
+### iOS
+
+```sh
+cd ios && pod install
+```
+
+### Android
+
+There is nothing to do. Autolinking adds the C++ sources to your app's native build (`libappmodules.so`), so there is no Gradle module and no Java or Kotlin code.
+
+Rebuild the app after installing (`npx react-native run-ios` / `run-android`). A Metro reload is not enough, because the package contains native code.
+
+## Expo
+
+The package contains native code, so it does not run in Expo Go. Use a [development build](https://docs.expo.dev/develop/development-builds/introduction/). No config plugin is needed, because autolinking handles both platforms.
+
+## Check that it works
+
+```ts
+import { nativeVersion } from 'react-native-forest';
+
+console.log(nativeVersion()); // "0.1.0"
+```
+
+`nativeVersion()` installs the JSI bindings on first use. If the native module is missing, it throws `[react-native-forest] failed to install the JSI bindings`. See [Troubleshooting](#troubleshooting) if that happens.
+
+## How the module is loaded
+
+Importing `react-native-forest` does no native work, so it is safe to import in tests or on web. The first call to any function installs the bindings at `globalThis.__forest`. After that, every call goes straight from JavaScript to C++.
