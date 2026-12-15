@@ -49,7 +49,7 @@ npm run test:jsi                      # JSI bindings and the TS wrapper inside H
 | `example-android` | Builds the example's debug APK, which compiles the C++ with the Android NDK |
 | `example-ios` | Builds the example for the iOS simulator through Swift Package Manager |
 | `docs` | Builds this site on pull requests, and deploys it to GitHub Pages on every push to `main` |
-| `release` | On a `v*` tag: checks the version, runs the C++ tests, publishes to npm and creates a GitHub release |
+| `release` | On a `v*` tag: checks the version, runs the C++ tests, stages the package on npm and creates a GitHub release |
 
 ## Releasing
 
@@ -60,7 +60,14 @@ npm run test:jsi                      # JSI bindings and the TS wrapper inside H
    git tag v0.2.0 && git push origin v0.2.0
    ```
 
-The `release` workflow fails if the tag doesn't match both versions. It publishes with npm provenance, using the `NPM_ACCESS_TOKEN` repository secret. A tag with a hyphen, such as `v0.2.0-rc.1`, is published under the `next` dist-tag and marked as a pre-release.
+3. Approve the staged version with your npm 2FA. Until then it isn't public:
+
+   ```sh
+   npm stage list react-native-forest
+   npm stage approve <stage-id>
+   ```
+
+The `release` workflow fails if the tag doesn't match both versions. It uses npm's staged publishing (`npm stage publish`, npm 12 or newer) with provenance, authenticated by the `NPM_ACCESS_TOKEN` repository secret. That is a staging-only token, so CI can upload a release but never make one public by itself. A tag with a hyphen, such as `v0.2.0-rc.1`, goes to the `next` dist-tag and is marked as a pre-release.
 
 ## The docs
 

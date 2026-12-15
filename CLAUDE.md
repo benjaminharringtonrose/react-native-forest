@@ -48,7 +48,7 @@ cmake -S test/cpp -B build/asan -DCMAKE_BUILD_TYPE=Debug -DFOREST_SANITIZE=ON &&
 - **Keep the core C++17.** `test/cpp` builds `JsonValue/ForestModel/ModelLoader` as C++17; the app builds use C++20. Only `ForestJsi.cpp` and `NativeForestModule.cpp` may use C++20.
 - **New `.cpp` files** must be added to `cpp/CMakeLists.txt` (Android), `test/cpp/CMakeLists.txt` (both targets) and `test/jsi/CMakeLists.txt`. The podspec and `Package.swift` pick them up by directory. iOS compiler settings are duplicated in both, so change them together.
 - **Native API changes touch five places:** `cpp/ForestJsi.cpp` (including `getPropertyNames`), `src/types.ts` (`NativeForestModel` / `NativeForest`), `src/ForestModel.ts` or `src/index.ts`, `test/jsi/jsi_test.js`, and `docs/api-reference.md`.
-- **Version is duplicated:** `package.json` `version` and `kVersion` in `cpp/ForestJsi.cpp`. Bump both. Releases publish from a pushed `v*` tag (`.github/workflows/release.yml`), which fails if the tag doesn't match both.
+- **Version is duplicated:** `package.json` `version` and `kVersion` in `cpp/ForestJsi.cpp`. Bump both. Releases stage on npm from a pushed `v*` tag (`.github/workflows/release.yml`), which fails if the tag doesn't match both; a maintainer then runs `npm stage approve` with 2FA.
 - **Don't hand-edit generated files:** `test/fixtures/*` (regenerated wholesale by the script) and `example/src/models/*.ts` (from `example/scripts/train_models.py`).
 - **Errors:** C++ throws `std::runtime_error`; the JSI layer prefixes messages with `[react-native-forest] `. Keep that prefix in user-facing TS errors too.
 - **Format:** `.clang-format` (Google, 120 cols). TS is `strict` with `noUnusedLocals`/`noUnusedParameters`.
