@@ -45,6 +45,46 @@ jobs:
           key: hermes-${{ runner.os }}-${{ steps.hermes.outputs.tag }}
       - run: scripts/test-jsi.sh
 
+  example:
+    name: Example app (typecheck, bundle, autolinking)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            example/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: example
+      - run: npm run typecheck
+        working-directory: example
+      - name: Bundle for Android and iOS
+        working-directory: example
+        run: |
+          mkdir -p build
+          npm run bundle:android
+          npm run bundle:ios
+      - name: Autolinking picks up the pure C++ module
+        working-directory: example
+        run: |
+          npx react-native config > build/config.json
+          node -e "
+            const d = require('./build/config.json').dependencies['react-native-forest'];
+            const a = d.platforms.android;
+            if (!a.isPureCxxDependency || a.cxxModuleHeaderName !== 'NativeForestModule') throw new Error(JSON.stringify(a));
+            if (!d.platforms.ios.podspecPath.endsWith('react-native-forest.podspec')) throw new Error('podspec');
+            console.log('autolinking ok');
+          "
+      - name: iOS codegen registers the module provider
+        working-directory: example
+        run: |
+          node node_modules/react-native/scripts/generate-codegen-artifacts.js -p . -t ios -o build/codegen
+          grep -q '@"Forest": @"ForestModuleProvider"' build/codegen/build/generated/ios/ReactCodegen/RCTModuleProviders.mm
+
   fixtures:
     name: Fixtures match current XGBoost / LightGBM
     runs-on: ubuntu-latest

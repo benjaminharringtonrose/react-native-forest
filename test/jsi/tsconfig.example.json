@@ -1,0 +1,18 @@
+{
+  // Compiles the example app's logic (example/src/demo.ts and the bundled
+  // models) plus the library to CommonJS, so test/jsi/example_test.js can run
+  // it inside Hermes against the real bindings. No React Native involved.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "rootDir": "../..",
+    "outDir": "../../build/example-js",
+    "noEmit": false,
+    "noUnusedLocals": false,
+    "baseUrl": ".",
+    "paths": { "react-native-forest": ["../../src/index.ts"] }
+  },
+  "include": [],
+  "files": ["../../example/src/demo.ts"]
+}

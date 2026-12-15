@@ -25,3 +25,8 @@ cmake -S "$ROOT/test/jsi" -B "$ROOT/build/jsi" -DHERMES_SRC="$HERMES_DIR/src" -D
   -DFOREST_SANITIZE="${FOREST_SANITIZE:-OFF}"
 cmake --build "$ROOT/build/jsi" -j
 "$ROOT/build/jsi/jsi_host" "$ROOT/test/jsi/jsi_test.js" "$ROOT/test/fixtures" "$ROOT/lib/commonjs"
+
+# The example app's logic (example/src/demo.ts) with its bundled models.
+rm -rf "$ROOT/build/example-js"
+(cd "$ROOT" && npx tsc -p test/jsi/tsconfig.example.json)
+"$ROOT/build/jsi/jsi_host" "$ROOT/test/jsi/example_test.js" "$ROOT/test/fixtures" "$ROOT/build/example-js"

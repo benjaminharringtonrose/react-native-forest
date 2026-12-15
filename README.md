@@ -16,6 +16,8 @@ const [pFraud] = model.predictOne({ amount: 129.5, hour: 23, country_risk: 0.7 }
 - **Small and self-contained**: about 2,700 lines of C++17 with no dependencies. It includes its own JSON/UBJSON parser and doesn't link libxgboost or liblightgbm.
 - **Async when you need it**: `loadModelAsync` and `predictAsync` run on a background thread and keep the JS thread free.
 
+See [`example/`](example) for a complete app: live credit scoring with XGBoost, iris classification with LightGBM, an on-device parity check against the Python libraries, and a benchmark.
+
 ## Requirements
 
 - React Native **0.87 or newer** with the New Architecture (the default). The library is a pure C++ TurboModule, and Android autolinking of pure C++ modules arrived in 0.87.
@@ -166,7 +168,7 @@ JS (src/)  ──►  globalThis.__forest  (JSI host functions, cpp/ForestJsi.cp
 pip install xgboost lightgbm numpy
 python scripts/generate_fixtures.py   # train ~37 small models, record reference outputs
 npm run test:cpp                      # C++ core vs. reference: predictions, margins, leaves
-npm run test:jsi                      # JSI bindings + TS wrapper inside a real Hermes runtime
+npm run test:jsi                      # JSI bindings, TS wrapper and the example app's logic inside a real Hermes runtime
 ```
 
 - `test/cpp` checks every fixture's predictions, raw margins and leaf indices against the Python libraries. It also checks float32 and float64 input, both tree layouts, single-row versus batch, threads and strides, and the error handling. CI also runs it under AddressSanitizer and UBSan.

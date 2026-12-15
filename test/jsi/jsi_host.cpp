@@ -86,6 +86,20 @@ int main(int argc, char** argv) {
                                               std::fflush(stdout);
                                               return jsi::Value::undefined();
                                             }));
+  // performance.now(), as React Native provides it.
+  {
+    jsi::Object performance(rt);
+    const auto start = std::chrono::steady_clock::now();
+    performance.setProperty(
+        rt, "now",
+        jsi::Function::createFromHostFunction(
+            rt, jsi::PropNameID::forAscii(rt, "now"), 0,
+            [start](jsi::Runtime&, const jsi::Value&, const jsi::Value*, size_t) {
+              return jsi::Value(
+                  std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+            }));
+    g.setProperty(rt, "performance", performance);
+  }
   g.setProperty(rt, "readText",
                 jsi::Function::createFromHostFunction(
                     rt, jsi::PropNameID::forAscii(rt, "readText"), 1,
