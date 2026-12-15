@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cstddef>
+#include <climits>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -63,6 +64,16 @@ struct DenseNode {
   uint8_t pad_[3] = {0, 0, 0};
 };
 
+// Compact dense node for models that compare features as float32 (XGBoost):
+// 8 bytes instead of 16, so twice as many trees stay in cache. The top bit of
+// `feature` marks splits that need the slow path (categorical, zero as
+// missing); the low 31 bits are the feature index.
+struct DenseNodeF32 {
+  static constexpr int32_t kSlowBit = INT32_MIN;
+  float value = 0;  // threshold, exactly as XGBoost stores it
+  int32_t feature = 0;
+};
+
 struct PredictOptions {
   bool rawScore = false;       // return margins instead of transformed predictions
   int32_t iterationBegin = 0;  // first boosting iteration to use
@@ -96,7 +107,8 @@ class Model {
   // treeDenseBase[t] < 0 means tree t uses `nodes` only. Depth 8 keeps a
   // dense tree within ~6 KB.
   static constexpr int32_t kDefaultMaxDenseDepth = 8;
-  std::vector<DenseNode> denseNodes;
+  std::vector<DenseNode> denseNodes;        // when !float32Features
+  std::vector<DenseNodeF32> denseNodes32;  // when float32Features
   std::vector<int32_t> denseRef;  // index of the original node in `nodes`, -1 for padding
   std::vector<double> denseLeafValues;
   std::vector<int32_t> denseLeafIds;
@@ -141,6 +153,13 @@ class Model {
   void accumulateRowAcrossTrees(const T* row, size_t tBegin, size_t tEnd, double* margin) const;
   template <bool kLessOrEqual, bool kFloat32, typename T>
   void leafBlock(const T* rows, size_t n, size_t stride, size_t tBegin, size_t tEnd, double* out) const;
+  template <bool kFloat32>
+  const auto* denseData() const {
+    if constexpr (kFloat32)
+      return denseNodes32.data();
+    else
+      return denseNodes.data();
+  }
   template <typename T>
   void predictImpl(const T* data, size_t rows, size_t stride, const PredictOptions& opts, double* out) const;
   void applyTransform(const double* margin, bool raw, double* out) const;

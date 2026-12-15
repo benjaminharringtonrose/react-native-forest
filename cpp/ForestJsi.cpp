@@ -118,6 +118,7 @@ jsi::Object makeError(jsi::Runtime& rt, const std::string& msg) {
 
 PredictOptions readOptions(jsi::Runtime& rt, const jsi::Value* args, size_t count, size_t i) {
   PredictOptions o;
+  o.numThreads = 0;  // JS default: automatic (small batches still run inline)
   if (i >= count || args[i].isUndefined() || args[i].isNull()) return o;
   if (!args[i].isObject()) throwJs(rt, "options must be an object");
   jsi::Object obj = args[i].asObject(rt);

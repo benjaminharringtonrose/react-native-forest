@@ -1,5 +1,7 @@
 # react-native-forest
 
+[![CI](https://github.com/benjaminharringtonrose/react-native-forest/actions/workflows/ci.yml/badge.svg)](https://github.com/benjaminharringtonrose/react-native-forest/actions/workflows/ci.yml) [![Docs](https://github.com/benjaminharringtonrose/react-native-forest/actions/workflows/docs.yml/badge.svg)](https://benjaminharringtonrose.github.io/react-native-forest/)
+
 Run **XGBoost** and **LightGBM** models in React Native at native speed.
 
 A lot of production ML is tabular: fraud scores, churn and propensity models, ranking, risk and pricing. These models are gradient-boosted trees, and React Native has had no good way to run them on the device. react-native-forest loads the model files your data scientists already produce and evaluates them in C++ over JSI. There is no bridge, no serialization, no server round trip and no conversion step.
@@ -12,9 +14,11 @@ const [pFraud] = model.predictOne({ amount: 129.5, hour: 23, country_risk: 0.7 }
 ```
 
 - **Exact parity** with `Booster.predict()`: same probabilities, margins and leaf indices as the Python packages, including missing values, categorical splits, DART and random forests. This is checked in CI against freshly trained models (see [Testing](#testing)).
-- **Fast**: as fast as XGBoost's own predictor and faster than LightGBM's (see [Performance](#performance)). Typed-array input is read in place with no copy.
+- **Fast**: faster than XGBoost's and LightGBM's own C++ predictors on a single thread (1.35× and 1.7×), and about 20× faster than calling them from Python one row at a time (see [Performance](#performance)). Typed-array input is read in place with no copy.
 - **Small and self-contained**: about 2,700 lines of C++17 with no dependencies. It includes its own JSON/UBJSON parser and doesn't link libxgboost or liblightgbm.
 - **Async when you need it**: `loadModelAsync` and `predictAsync` run on a background thread and keep the JS thread free.
+
+**Documentation: [benjaminharringtonrose.github.io/react-native-forest](https://benjaminharringtonrose.github.io/react-native-forest/)**. The source is in [`docs/`](docs).
 
 See [`example/`](example) for a complete app: live credit scoring with XGBoost, iris classification with LightGBM, an on-device parity check against the Python libraries, and a benchmark.
 
@@ -136,7 +140,7 @@ Single-threaded, 500 trees, 30 features, 10,000 rows. Measured on an x86-64 Linu
 
 | Model | react-native-forest | Reference library |
 | --- | --- | --- |
-| XGBoost, depth 6 | 5.1 µs/row (6.6 µs for a single row) | XGBoost 3.4 `inplace_predict`: 4.8 µs/row |
+| XGBoost, depth 6 | 3.6 µs/row (5.1 µs for a single row) | XGBoost 3.4 `inplace_predict`: 4.8 µs/row (~100 µs for a single row from Python) |
 | LightGBM, 63 leaves | 13.4 µs/row (21 µs for a single row) | LightGBM 4.7 `predict`: 22.9 µs/row |
 
 Run `npm run bench -- path/to/model.json 10000` to measure your own model. These numbers are from a server CPU. Phones will be slower in absolute terms, but the relative costs carry over.
@@ -144,6 +148,7 @@ Run `npm run bench -- path/to/model.json 10000` to measure your own model. These
 How it gets there:
 
 - Trees up to depth 8 are compiled into a dense heap layout, the same idea as XGBoost's array layout. The next node is computed (`2i + 1 + dir`) rather than loaded, and each step is branch-free.
+- XGBoost trees use 8-byte nodes (a float32 threshold and a feature index), half the size of a general node, so twice as many trees fit in cache. Float64 input is converted to float32 once per block of rows rather than at every comparison. Results are unchanged, because XGBoost compares in float32 anyway.
 - Batches are processed in row blocks: every tree is walked by a block of rows while it sits in cache. Eight rows go through a tree in lockstep, so the CPU overlaps their independent paths.
 - Single rows interleave eight trees instead, since there is only one row to work on.
 - Deep, unbalanced trees (typical LightGBM leaf-wise models) use a compact pointer layout, with short paths finishing early.
