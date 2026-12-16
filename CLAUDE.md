@@ -62,5 +62,12 @@ Read the relevant one before working in that area:
 - [`.claude/steering/jsi-bindings.md`](.claude/steering/jsi-bindings.md): host objects, input handling, the async/threading model, and the TS wrapper contract.
 - [`.claude/steering/testing-and-ci.md`](.claude/steering/testing-and-ci.md): test harnesses, fixtures, tolerances, CI jobs, and local setup gotchas.
 - [`.claude/steering/example-and-docs.md`](.claude/steering/example-and-docs.md): example app wiring and the docs site build.
+- [`.claude/steering/docs-and-claims.md`](.claude/steering/docs-and-claims.md): verifying claims, where every measured number comes from and which files repeat it, and how to write comparisons with other runtimes. Read it before editing `README.md` or `docs/`.
+- [`.claude/steering/upstream-formats.md`](.claude/steering/upstream-formats.md): what changed across XGBoost and LightGBM releases, and the playbook for when the `fixtures` CI job fails.
+- [`.claude/steering/debugging-parity.md`](.claude/steering/debugging-parity.md): how to find the cause when a prediction doesn't match Python.
+- [`.claude/steering/untrusted-input.md`](.claude/steering/untrusted-input.md): treating model files and JS arguments as hostile, the rules for new loader code, and known gaps.
+- [`.claude/steering/roadmap.md`](.claude/steering/roadmap.md): scope (nothing is out of scope) and the phased plan to support every model, output and platform.
+
+Before saying a change is done, run the `verify` skill (`.claude/skills/verify/`). It picks the checks from the files you changed.
 
 User-facing docs in `docs/` (especially `how-it-works.md`, `performance.md`, `contributing.md`) are accurate and more detailed. Update them when behavior changes.
