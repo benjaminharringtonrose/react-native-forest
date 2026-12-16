@@ -204,6 +204,28 @@ static void errorCases(const std::string& dir) {
     expectThrow("cyclic lightgbm tree", bad);
   }
   {
+    // Header counts must be valid integers, and the number of outputs must be backed by trees:
+    // a few bytes claiming billions of classes used to allocate gigabytes at load.
+    auto replaced = [](std::string s, const std::string& from, const std::string& to) {
+      const size_t p = s.find(from);
+      CHECK(p != std::string::npos, "fixture is missing '%s'", from.c_str());
+      if (p != std::string::npos) s.replace(p, from.size(), to);
+      return s;
+    };
+    expectThrow("lightgbm with 2e9 classes and no trees",
+                "tree\nversion=v4\nnum_class=2000000000\nnum_tree_per_iteration=2000000000\nmax_feature_idx=0\n"
+                "end of trees\n");
+    expectThrow("lightgbm num_class past int32",
+                replaced(lgb, "num_class=1\nnum_tree_per_iteration=1\n",
+                         "num_class=99999999999\nnum_tree_per_iteration=99999999999\n"));
+    expectThrow("lightgbm max_feature_idx at int32 max", replaced(lgb, "max_feature_idx=5", "max_feature_idx=2147483647"));
+    expectThrow("lightgbm non-numeric max_feature_idx", replaced(lgb, "max_feature_idx=5", "max_feature_idx=five"));
+    expectThrow("xgboost with 2e9 classes", replaced(xgb, "\"num_class\":\"0\"", "\"num_class\":\"2000000000\""));
+    expectThrow("xgboost num_feature 1e30", replaced(xgb, "\"num_class\":\"0\",\"num_feature\":\"6\"",
+                                                    "\"num_class\":\"0\",\"num_feature\":\"1e30\""));
+    expectThrow("xgboost negative num_class", replaced(xgb, "\"num_class\":\"0\"", "\"num_class\":\"-3\""));
+  }
+  {
     // CRLF line endings must load.
     std::string crlf;
     for (char ch : lgb) {
