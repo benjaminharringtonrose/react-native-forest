@@ -17,7 +17,8 @@ These three files must stay **C++17** and dependency-free (`test/cpp` compiles t
 
 Unsupported inputs fail at load with a clear message: `gblinear`, XGBoost
 `multi_output_tree` (`size_leaf_vector > 1`), LightGBM `is_linear`, and LightGBM `dump_model()`
-JSON. Keep that "fail loudly at load" behavior for anything new you don't support.
+JSON. Keep that "fail loudly at load" behavior for anything new you don't support. These are
+gaps, not decisions: [roadmap.md](roadmap.md) has the plan for each.
 
 ## `Model` invariants (enforced by `validate()`; `compile()` and traversal rely on them)
 
@@ -31,7 +32,7 @@ JSON. Keep that "fail loudly at load" behavior for anything new you don't suppor
 - `baseMargin.size() == numGroups`, `treeGroups[t] < numGroups`, and `treeWeights` is empty or has one entry per tree.
 
 If you add node data, extend `validate()` too. Hostile or corrupt files must be rejected
-there, not crash in predict.
+there, not crash in predict. See [untrusted-input.md](untrusted-input.md).
 
 ## Parity semantics (why outputs match Python)
 

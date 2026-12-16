@@ -17,6 +17,9 @@ React Native 0.89 / React 19.3 app (Node ≥ 22.11). It has its own `package.jso
   `ios/build/generated/autolinking/libs/ReactNativeForest` is a symlink back to the repo root, so any
   tool that walks `example/` must ignore `ios/build` (tsconfig `exclude` and `.eslintrc.js` already do).
   Android: no extra setup.
+- `ios/ReactNativeSPM/` (scripts, xcconfig) and `ios/ForestExample.xcodeproj/.spm-injected.json`
+  are written by `react-native spm` and overwritten on every `spm add` / `spm update`. They're
+  committed, but don't edit them or "clean them up".
 - `src/demo.ts` holds all library usage, with no UI code. `example_test.js` runs it in Hermes, so
   keep it free of React Native imports beyond `react-native-forest`. `App.tsx` + `src/components/ui.tsx` are the UI.
 - `src/models/creditRiskModel.ts` (XGBoost, 150 trees, 7 named features), `irisModel.ts`
@@ -36,4 +39,5 @@ React Native 0.89 / React 19.3 app (Node ≥ 22.11). It has its own `package.jso
 - Published to GitHub Pages by `.github/workflows/docs.yml` on pushes to `main`.
 
 When you change behavior, update the matching page (`api-reference`, `supported-models`,
-`how-it-works`, `performance`, `troubleshooting`) and the README tables.
+`how-it-works`, `performance`, `troubleshooting`) and the README tables. For what the docs may
+claim, and where each measured number comes from, see [docs-and-claims.md](docs-and-claims.md).

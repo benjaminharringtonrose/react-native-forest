@@ -46,6 +46,30 @@ times out after 60s.
 *latest* xgboost/lightgbm, so upstream format changes surface there even though committed
 fixtures pass.
 
+### Adding a fixture
+
+- **Append new cases at the end of `main()`**, after the `# Added later` comment. Every case draws
+  from one shared seeded generator (`default_rng(42)`) in call order. Inserting or reordering a case
+  changes the training data of every case after it, and the diff covers the whole directory.
+- `xgb_case(name, kind, params, rounds=12, missing=0.0, cat_cols=(), ext="json", groups=False, limit=None)`
+  and `lgb_case(..., zeros=0.0, groups=False, limit=None)`:
+  - `kind` picks the labels: `reg`, `bin`, `multi` (3 classes), `count`, `pos`, `rank` (needs
+    `groups=True`) or `prob`.
+  - `missing` / `zeros` are the fractions of NaN / 0.0 cells. `cat_cols` marks categorical columns
+    (values 0–6).
+  - `ext="ubj"` saves XGBoost as UBJSON. `limit` predicts with `iteration_range` / `num_iteration`
+    and records `iterations` in the expected JSON.
+  - `params` override the defaults: XGBoost `max_depth 4, eta 0.3`; LightGBM
+    `num_leaves 15, learning_rate 0.2, deterministic`. Both are single-threaded and seeded.
+- `legacy_variant(src, dst)` rewrites an existing 3.x JSON fixture into the 1.7.6 layout and
+  reuses `src`'s expected outputs. Use it only for differences in file layout, never for behavior
+  that changed between XGBoost versions.
+- Reference outputs come from the xgboost / lightgbm installed locally. Put their versions in the
+  commit message.
+- Fixture counts are repeated in the docs (27 XGBoost / 24 LightGBM in
+  `docs/compared-with-onnx.md`, "~50" in prose, 51 above). Update them; see
+  [docs-and-claims.md](docs-and-claims.md).
+
 ## CI (`.github/workflows/ci.yml`, `docs.yml`, `release.yml`)
 
 | Job | Runs |
