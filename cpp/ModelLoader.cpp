@@ -22,6 +22,35 @@ namespace {
   throw std::runtime_error(msg);
 }
 
+// Counts read from a model file. Casting an out-of-range or non-integral double to an integer is
+// undefined behavior, and so is std::atoi on overflow, so header counts go through these instead.
+int32_t toCount(double v, const char* what, int32_t lowest = 0) {
+  if (!(v >= lowest && v <= std::numeric_limits<int32_t>::max()) || v != std::floor(v)) {
+    fail(std::string("invalid ") + what + " in model");
+  }
+  return static_cast<int32_t>(v);
+}
+
+int32_t parseCount(const std::string& s, const char* what, int32_t lowest = 0) {
+  const char* p = s.c_str();
+  char* end = nullptr;
+  const double v = std::strtod(p, &end);
+  if (end == p) fail(std::string("invalid ") + what + " in model");
+  while (*end == ' ' || *end == '\t') ++end;
+  if (*end) fail(std::string("invalid ") + what + " in model");
+  return toCount(v, what, lowest);
+}
+
+// The number of outputs sizes allocations at load (base margins), so it must be backed by the file's
+// contents: each output needs a tree or its own base_score entry. Otherwise a few bytes claiming
+// billions of classes would allocate gigabytes before any tree is read.
+void checkOutputsBacked(int64_t numGroups, size_t numTrees, size_t baseEntries) {
+  if (numGroups > 1 && static_cast<uint64_t>(numGroups) > std::max(numTrees, baseEntries)) {
+    fail("model declares " + std::to_string(numGroups) + " outputs but has only " + std::to_string(numTrees) +
+         " trees");
+  }
+}
+
 // A tree in the reference library's own indexing, before lowering.
 struct SourceNode {
   bool leaf = false;
@@ -248,10 +277,10 @@ std::shared_ptr<Model> loadXGBoost(const Value& doc) {
   }
   const Value& learner = *learnerPtr;
   const Value& lmp = learner["learner_model_param"];
-  m->numFeatures = static_cast<int32_t>(lmp["num_feature"].number());
-  const int32_t numClass = static_cast<int32_t>(lmp["num_class"].number());
+  m->numFeatures = toCount(lmp["num_feature"].number(), "num_feature");
+  const int32_t numClass = toCount(lmp["num_class"].number(), "num_class");
   int32_t numTarget = 1;
-  if (const Value* nt = lmp.find("num_target")) numTarget = static_cast<int32_t>(nt->number());
+  if (const Value* nt = lmp.find("num_target")) numTarget = toCount(nt->number(), "num_target");
   m->numGroups = std::max({numClass, numTarget, 1});
 
   m->objective = learner["objective"]["name"].string();
@@ -287,6 +316,7 @@ std::shared_ptr<Model> loadXGBoost(const Value& doc) {
 
   // Base margin.
   std::vector<double> base = parseBaseScore(lmp["base_score"]);
+  checkOutputsBacked(m->numGroups, trees.size(), base.size());
   if (base.size() == 1) base.resize(static_cast<size_t>(m->numGroups), base[0]);
   if (static_cast<int32_t>(base.size()) != m->numGroups) fail("base_score length does not match the number of outputs");
   m->baseMargin.resize(base.size());
@@ -298,16 +328,18 @@ std::shared_ptr<Model> loadXGBoost(const Value& doc) {
   // Trees per boosting round.
   int32_t numParallel = 1;
   if (const Value* p = model->find("gbtree_model_param")) {
-    if (const Value* np = p->find("num_parallel_tree")) numParallel = std::max(1, static_cast<int32_t>(np->number()));
+    if (const Value* np = p->find("num_parallel_tree")) numParallel = std::max(1, toCount(np->number(), "num_parallel_tree"));
   }
-  m->treesPerIteration = m->numGroups * numParallel;
+  // Clamped: a product past int32 can't divide the tree count, so it falls back to one iteration below.
+  m->treesPerIteration = static_cast<int32_t>(
+      std::min<int64_t>(int64_t{m->numGroups} * numParallel, std::numeric_limits<int32_t>::max()));
   if (const Value* indptr = model->find("iteration_indptr")) {
     std::vector<double> ip = indptr->numbers();
     if (ip.size() >= 2) {
       double step = ip[1] - ip[0];
       bool uniform = step > 0;
       for (size_t i = 1; i < ip.size() && uniform; ++i) uniform = (ip[i] - ip[i - 1]) == step;
-      if (uniform) m->treesPerIteration = static_cast<int32_t>(step);
+      if (uniform) m->treesPerIteration = toCount(step, "iteration_indptr", 1);
     }
   }
 
@@ -316,7 +348,7 @@ std::shared_ptr<Model> loadXGBoost(const Value& doc) {
   m->nodes.reserve(totalNodes);
   for (size_t t = 0; t < trees.size(); ++t) {
     lowerXGBoostTree(*m, trees.at(t));
-    m->treeGroups.push_back(static_cast<int32_t>(treeInfo[t]));
+    m->treeGroups.push_back(toCount(treeInfo[t], "tree_info"));
   }
   if (m->numTrees() % static_cast<size_t>(m->treesPerIteration) != 0) {
     // Irregular layout: treat the whole ensemble as one iteration.
@@ -398,7 +430,7 @@ std::vector<std::string> splitWords(const std::string& s) {
 void lowerLightGBMTree(Model& m, const KeyValues& kv, int32_t treeIndex) {
   const std::string ctx = "Tree=" + std::to_string(treeIndex);
   if (const std::string* lin = kv.get("is_linear")) {
-    if (std::atoi(lin->c_str()) != 0) fail("LightGBM linear trees (linear_tree=true) are not supported");
+    if (parseCount(*lin, "is_linear") != 0) fail("LightGBM linear trees (linear_tree=true) are not supported");
   }
   const int64_t numLeaves = std::atoll(kv.require("num_leaves", ctx).c_str());
   if (numLeaves < 1) fail("LightGBM tree has no leaves");
@@ -431,7 +463,7 @@ void lowerLightGBMTree(Model& m, const KeyValues& kv, int32_t treeIndex) {
   }
   std::vector<int64_t> catBoundaries, catThreshold;
   if (const std::string* nc = kv.get("num_cat")) {
-    if (std::atoi(nc->c_str()) > 0) {
+    if (parseCount(*nc, "num_cat") > 0) {
       catBoundaries = parseInts(kv.require("cat_boundaries", ctx));
       catThreshold = parseInts(kv.require("cat_threshold", ctx));
     }
@@ -526,15 +558,16 @@ std::shared_ptr<Model> loadLightGBM(const char* data, size_t size) {
     if (headerDone) return;
     headerDone = true;
     const std::string* nc = header.get("num_class");
-    m->numGroups = nc ? std::max(1, std::atoi(nc->c_str())) : 1;
+    m->numGroups = nc ? std::max(1, parseCount(*nc, "num_class")) : 1;
     const std::string* tpi = header.get("num_tree_per_iteration");
-    m->treesPerIteration = tpi ? std::max(1, std::atoi(tpi->c_str())) : m->numGroups;
+    m->treesPerIteration = tpi ? std::max(1, parseCount(*tpi, "num_tree_per_iteration")) : m->numGroups;
     if (m->treesPerIteration != m->numGroups) fail("LightGBM num_tree_per_iteration does not match num_class");
-    m->numFeatures = std::atoi(header.require("max_feature_idx", "header").c_str()) + 1;
+    const int32_t maxFeatureIdx = parseCount(header.require("max_feature_idx", "header"), "max_feature_idx", -1);
+    if (maxFeatureIdx == std::numeric_limits<int32_t>::max()) fail("invalid max_feature_idx in model");
+    m->numFeatures = maxFeatureIdx + 1;
     if (const std::string* obj = header.get("objective")) applyLightGBMObjective(*m, *obj);
     if (const std::string* names = header.get("feature_names")) m->featureNames = splitWords(*names);
     m->averageOutput = std::find(header.flags.begin(), header.flags.end(), "average_output") != header.flags.end();
-    m->baseMargin.assign(static_cast<size_t>(m->numGroups), 0.0);
   };
 
   size_t pos = 0;
@@ -559,7 +592,7 @@ std::shared_ptr<Model> loadLightGBM(const char* data, size_t size) {
       finishHeader();
       finishTree();
       inTree = true;
-      treeIndex = std::atoi(std::string(line.substr(5)).c_str());
+      treeIndex = parseCount(std::string(line.substr(5)), "tree index");
       continue;
     }
     size_t eq = line.find('=');
@@ -575,6 +608,9 @@ std::shared_ptr<Model> loadLightGBM(const char* data, size_t size) {
   if (!sawEnd) finishTree();
   if (m->numTrees() % static_cast<size_t>(m->treesPerIteration) != 0)
     fail("LightGBM tree count is not a multiple of num_tree_per_iteration");
+  // Sized only once the trees show how many outputs there really are.
+  checkOutputsBacked(m->numGroups, m->numTrees(), 0);
+  m->baseMargin.assign(static_cast<size_t>(m->numGroups), 0.0);
   return m;
 }
 

@@ -28,6 +28,8 @@ The native module isn't in the binary you're running. React Native throws `Turbo
 | `unsupported XGBoost booster 'gblinear' …` | Linear boosters aren't supported. |
 | `could not open model file '…'` | The path doesn't exist or isn't readable. Use an absolute path or a `file://` URL. |
 | `model data is empty` | An empty string, buffer or file. |
+| `invalid num_class in model`, `invalid max_feature_idx in model`, and other `invalid … in model` | A count in the model's header isn't a non-negative whole number in range. The file is corrupt or was edited; save it again with `save_model`. |
+| `model declares N outputs but has only M trees` | The header claims more classes or targets than the file has trees for. The file is corrupt or truncated; save it again with `save_model`. |
 | `model source must be a string, ArrayBuffer or Uint8Array` | Pass the file contents, not a `Blob` or a `Response`. Call `await res.arrayBuffer()` first. |
 
 ## Predicting
